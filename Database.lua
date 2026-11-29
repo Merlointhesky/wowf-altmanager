@@ -62,35 +62,37 @@ function AM.DB:ItemStartsQuest(itemID, itemLink, bag, slot)
             data = C_TooltipInfo.GetHyperlink("item:" .. itemID)
         end
         
-        if data and data.lines then
+        if data and data.lines and not (AM and AM.IsSecret and AM:IsSecret(data.lines)) then
             for _, line in ipairs(data.lines) do
-                local left = line.leftText
-                if left and type(left) == "string" then
-                    local lower = left:lower()
-                    if (ITEM_STARTS_QUEST and string.find(left, ITEM_STARTS_QUEST, 1, true)) or
-                       string.find(lower, "begins a quest", 1, true) or
-                       string.find(lower, "starts a quest", 1, true) or
-                       string.find(lower, "startet eine quest", 1, true) or
-                       string.find(lower, "lancer une quête", 1, true) then
-                        if itemID then
-                            AltManagerDB.QuestStarts[itemID] = true
-                            self.questCheckCache[itemID] = true
+                if line and not (AM and AM.IsSecret and AM:IsSecret(line)) then
+                    local left = line.leftText
+                    if left and type(left) == "string" and not (AM and AM.IsSecret and AM:IsSecret(left)) then
+                        local lower = left:lower()
+                        if (ITEM_STARTS_QUEST and string.find(left, ITEM_STARTS_QUEST, 1, true)) or
+                           string.find(lower, "begins a quest", 1, true) or
+                           string.find(lower, "starts a quest", 1, true) or
+                           string.find(lower, "startet eine quest", 1, true) or
+                           string.find(lower, "lancer une quête", 1, true) then
+                            if itemID then
+                                AltManagerDB.QuestStarts[itemID] = true
+                                self.questCheckCache[itemID] = true
+                            end
+                            return true
                         end
-                        return true
                     end
-                end
-                if line.args then
-                    for _, arg in ipairs(line.args) do
-                        if type(arg) == "table" and arg.stringVal and type(arg.stringVal) == "string" then
-                            local lower = arg.stringVal:lower()
-                            if (ITEM_STARTS_QUEST and string.find(arg.stringVal, ITEM_STARTS_QUEST, 1, true)) or
-                               string.find(lower, "begins a quest", 1, true) or
-                               string.find(lower, "starts a quest", 1, true) then
-                                if itemID then
-                                    AltManagerDB.QuestStarts[itemID] = true
-                                    self.questCheckCache[itemID] = true
+                    if line.args and not (AM and AM.IsSecret and AM:IsSecret(line.args)) then
+                        for _, arg in ipairs(line.args) do
+                            if type(arg) == "table" and not (AM and AM.IsSecret and AM:IsSecret(arg)) and arg.stringVal and type(arg.stringVal) == "string" and not (AM and AM.IsSecret and AM:IsSecret(arg.stringVal)) then
+                                local lower = arg.stringVal:lower()
+                                if (ITEM_STARTS_QUEST and string.find(arg.stringVal, ITEM_STARTS_QUEST, 1, true)) or
+                                   string.find(lower, "begins a quest", 1, true) or
+                                   string.find(lower, "starts a quest", 1, true) then
+                                    if itemID then
+                                        AltManagerDB.QuestStarts[itemID] = true
+                                        self.questCheckCache[itemID] = true
+                                    end
+                                    return true
                                 end
-                                return true
                             end
                         end
                     end

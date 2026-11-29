@@ -215,184 +215,445 @@ function AM:SellTrashItems()
     end)
 end
 
-local KNOWN_CLAMS = {
-    [5523]  = true, -- Small Barnacled Clam
-    [5524]  = true, -- Thick-Shelled Clam
-    [15874] = true, -- Big-Mouth Clam
-    [24477] = true, -- Jaggal Clam
-    [34743] = true, -- Large Borean Clam
-    [45909] = true, -- Abyssal Clam
-    [61202] = true, -- Soft-Shelled Clam
-    [81655] = true, -- Darksoil Clam
+-- { [itemID] = true (opens without unlock) or false (locked container, opens once unlocked) }
+local OPENABLE_CONTAINERS = {
+    [5335]   = true,  -- A Sack of Coins
+    [5523]   = true,  -- Small Barnacled Clam
+    [5524]   = true,  -- Thick-shelled Clam
+    [5738]   = true,  -- Covert Ops Pack
+    [5758]   = false, -- Mithril Lockbox
+    [5759]   = false, -- Thorium Lockbox
+    [5760]   = false, -- Eternium Lockbox
+    [5857]   = true,  -- Gnome Prize Box
+    [5858]   = true,  -- Goblin Prize Box
+    [6307]   = true,  -- Message in a Bottle
+    [6351]   = true,  -- Dented Crate
+    [6352]   = true,  -- Waterlogged Crate
+    [6353]   = true,  -- Small Chest
+    [6354]   = false, -- Small Locked Chest
+    [6355]   = false, -- Sturdy Locked Chest
+    [6356]   = true,  -- Battered Chest
+    [6357]   = true,  -- Sealed Crate
+    [6643]   = true,  -- Bloated Brilliant Smallfish
+    [6644]   = true,  -- Bloated Mackerel
+    [6645]   = true,  -- Bloated Mud Snapper
+    [6646]   = true,  -- Bloated Albacore
+    [6647]   = true,  -- Bloated Bristle Whisker Catfish
+    [6715]   = true,  -- Ruined Jumper Cables
+    [6755]   = true,  -- A Small Container of Gems
+    [6827]   = true,  -- Box of Supplies
+    [7190]   = true,  -- Scorched Rocket Boots
+    [7209]   = false, -- Tazan's Satchel
+    [7868]   = false, -- Thieven' Kit
+    [7870]   = true,  -- Thaumaturgy Vessel Lockbox
+    [7973]   = true,  -- Big-mouth Clam
+    [8049]   = true,  -- Gnarlpine Necklace
+    [8366]   = true,  -- Bloated Mithril Head Trout
+    [8484]   = true,  -- Gadgetzan Water Co. Care Package
+    [8502]   = true,  -- Bronze Lotterybox
+    [8503]   = true,  -- Heavy Bronze Lotterybox
+    [8504]   = true,  -- Iron Lotterybox
+    [8505]   = true,  -- Heavy Iron Lotterybox
+    [8506]   = true,  -- Mithril Lotterybox
+    [8507]   = true,  -- Heavy Mithril Lotterybox
+    [8647]   = true,  -- Egg Crate
+    [9265]   = true,  -- Cuergo's Hidden Treasure
+    [9276]   = true,  -- Pirate's Footlocker
+    [9363]   = true,  -- Sparklematic-Wrapped Box
+    [9529]   = true,  -- Internal Warrior Equipment Kit L25
+    [9532]   = true,  -- Internal Warrior Equipment Kit L30
+    [9537]   = true,  -- Neatly Wrapped Box
+    [9539]   = true,  -- Box of Rations
+    [9540]   = true,  -- Box of Spells
+    [9541]   = true,  -- Box of Goodies
+    [10456]  = true,  -- A Bulging Coin Purse
+    [10479]  = true,  -- Kovic's Trading Satchel
+    [10569]  = true,  -- Hoard of the Black Dragonflight
+    [10595]  = true,  -- Kum'isha's Junk
+    [10695]  = true,  -- Box of Empty Vials
+    [10752]  = true,  -- Emerald Encrusted Chest
+    [10773]  = true,  -- Hakkari Urn
+    [10834]  = true,  -- Felhound Tracker Kit
+    [11024]  = true,  -- Evergreen Herb Casing
+    [11107]  = true,  -- A Small Pack
+    [11442]  = true,  -- Stormwind Deputy Kit
+    [11568]  = true,  -- Torwa's Pouch
+    [11617]  = true,  -- Eridan's Supplies
+    [11883]  = true,  -- A Dingy Fanny Pack
+    [11887]  = true,  -- Cenarion Circle Cache
+    [11912]  = true,  -- Package of Empty Ooze Containers
+    [11937]  = true,  -- Fat Sack of Coins
+    [11938]  = true,  -- Sack of Gems
+    [11955]  = true,  -- Bag of Empty Ooze Containers
+    [11966]  = true,  -- Small Sack of Coins
+    [12033]  = false, -- Thaurissan Family Jewels
+    [12122]  = true,  -- Kum'isha's Junk
+    [12339]  = true,  -- Vaelan's Gift
+    [12849]  = true,  -- Demon Kissed Sack
+    [13247]  = true,  -- Quartermaster Zigris' Footlocker
+    [13874]  = true,  -- Heavy Crate
+    [13875]  = false, -- Ironbound Locked Chest
+    [13881]  = true,  -- Bloated Redgill
+    [13891]  = true,  -- Bloated Whitescale Salmon
+    [13918]  = false, -- Reinforced Locked Chest
+    [15102]  = true,  -- Un'Goro Tested Sample
+    [15103]  = true,  -- Corrupt Tested Sample
+    [15699]  = true,  -- Small Brown-wrapped Package
+    [15874]  = true,  -- Soft-shelled Clam
+    [15876]  = true,  -- Nathanos' Chest
+    [15902]  = true,  -- A Crazy Grab Bag
+    [16783]  = true,  -- Bundle of Reports
+    [16882]  = false, -- Battered Junkbox
+    [16883]  = false, -- Worn Junkbox
+    [16884]  = false, -- Sturdy Junkbox
+    [16885]  = false, -- Heavy Junkbox
+    [17685]  = true,  -- Smokywood Pastures Sampler
+    [17726]  = true,  -- Smokywood Pastures Special Gift
+    [17727]  = true,  -- Smokywood Pastures Gift Pack
+    [17962]  = true,  -- Blue Sack of Gems
+    [17963]  = true,  -- Green Sack of Gems
+    [17964]  = true,  -- Gray Sack of Gems
+    [17965]  = true,  -- Yellow Sack of Gems
+    [17969]  = true,  -- Red Sack of Gems
+    [18636]  = true,  -- Ruined Jumper Cables XL
+    [18804]  = true,  -- Lord Grayson's Satchel
+    [19035]  = true,  -- Lard's Special Picnic Basket
+    [19150]  = true,  -- Sentinel Basic Care Package
+    [19151]  = true,  -- Sentinel Standard Care Package
+    [19152]  = true,  -- Sentinel Advanced Care Package
+    [19153]  = true,  -- Outrider Advanced Care Package
+    [19154]  = true,  -- Outrider Basic Care Package
+    [19155]  = true,  -- Outrider Standard Care Package
+    [19296]  = true,  -- Greater Darkmoon Prize
+    [19297]  = true,  -- Lesser Darkmoon Prize
+    [19298]  = true,  -- Minor Darkmoon Prize
+    [19422]  = true,  -- Darkmoon Faire Fortune
+    [19425]  = true,  -- Mysterious Lockbox
+    [20228]  = true,  -- Defiler's Advanced Care Package
+    [20229]  = true,  -- Defiler's Basic Care Package
+    [20230]  = true,  -- Defiler's Standard Care Package
+    [20231]  = true,  -- Arathor Advanced Care Package
+    [20233]  = true,  -- Arathor Basic Care Package
+    [20236]  = true,  -- Arathor Standard Care Package
+    [20367]  = true,  -- Hunting Gear
+    [20393]  = true,  -- Treat Bag
+    [20469]  = true,  -- Decoded True Believer Clippings
+    [20601]  = true,  -- Sack of Spoils
+    [20602]  = true,  -- Chest of Spoils
+    [20603]  = true,  -- Bag of Spoils
+    [20708]  = true,  -- Tightly Sealed Trunk
+    [20766]  = true,  -- Slimy Bag
+    [20767]  = true,  -- Scum Covered Bag
+    [20768]  = true,  -- Oozing Bag
+    [20805]  = true,  -- Followup Logistics Assignment
+    [20808]  = true,  -- Combat Assignment
+    [20809]  = true,  -- Tactical Assignment
+    [21042]  = true,  -- Narain's Special Kit
+    [21113]  = true,  -- Watertight Trunk
+    [21131]  = true,  -- Followup Combat Assignment
+    [21132]  = true,  -- Logistics Assignment
+    [21133]  = true,  -- Followup Tactical Assignment
+    [21150]  = true,  -- Iron Bound Trunk
+    [21156]  = true,  -- Scarab Bag
+    [21162]  = true,  -- Bloated Oily Blackmouth
+    [21163]  = true,  -- Bloated Firefin Snapper
+    [21164]  = true,  -- Bloated Rockscale Cod
+    [21191]  = true,  -- Carefully Wrapped Present
+    [21216]  = true,  -- Smokywood Pastures Extra-Special Gift
+    [21228]  = true,  -- Mithril Bound Trunk
+    [21243]  = true,  -- Bloated Glossy Mightfish
+    [21266]  = true,  -- Logistics Assignment
+    [21270]  = true,  -- Gently Shaken Gift
+    [21271]  = true,  -- Gently Shaken Gift
+    [21310]  = true,  -- Gaily Wrapped Present
+    [21315]  = true,  -- Smokywood Satchel
+    [21327]  = true,  -- Ticking Present
+    [21363]  = true,  -- Festive Gift
+    [21386]  = true,  -- Followup Logistics Assignment
+    [21509]  = true,  -- Ahn'Qiraj War Effort Supplies
+    [21510]  = true,  -- Ahn'Qiraj War Effort Supplies
+    [21511]  = true,  -- Ahn'Qiraj War Effort Supplies
+    [21512]  = true,  -- Ahn'Qiraj War Effort Supplies
+    [21513]  = true,  -- Ahn'Qiraj War Effort Supplies
+    [21528]  = true,  -- Colossal Bag of Loot
+    [21640]  = true,  -- Lunar Festival Fireworks Pack
+    [21740]  = true,  -- Small Rocket Recipes
+    [21741]  = true,  -- Cluster Rocket Recipes
+    [21746]  = true,  -- Lucky Red Envelope
+    [21812]  = true,  -- Box of Chocolates
+    [21975]  = true,  -- Pledge of Adoration: Stormwind
+    [21979]  = true,  -- Gift of Adoration: Darnassus
+    [21980]  = true,  -- Gift of Adoration: Ironforge
+    [21981]  = true,  -- Gift of Adoration: Stormwind
+    [22137]  = true,  -- Ysida's Satchel
+    [22152]  = true,  -- Anthion's Pouch
+    [22154]  = true,  -- Pledge of Adoration: Ironforge
+    [22155]  = true,  -- Pledge of Adoration: Darnassus
+    [22156]  = true,  -- Pledge of Adoration: Orgrimmar
+    [22157]  = true,  -- Pledge of Adoration: Undercity
+    [22158]  = true,  -- Pledge of Adoration: Thunder Bluff
+    [22159]  = true,  -- Pledge of Friendship: Darnassus
+    [22160]  = true,  -- Pledge of Friendship: Ironforge
+    [22161]  = true,  -- Pledge of Friendship: Orgrimmar
+    [22162]  = true,  -- Pledge of Friendship: Thunder Bluff
+    [22163]  = true,  -- Pledge of Friendship: Undercity
+    [22164]  = true,  -- Gift of Adoration: Orgrimmar
+    [22165]  = true,  -- Gift of Adoration: Thunder Bluff
+    [22166]  = true,  -- Gift of Adoration: Undercity
+    [22167]  = true,  -- Gift of Friendship: Darnassus
+    [22168]  = true,  -- Gift of Friendship: Ironforge
+    [22169]  = true,  -- Gift of Friendship: Orgrimmar
+    [22170]  = true,  -- Gift of Friendship: Stormwind
+    [22171]  = true,  -- Gift of Friendship: Thunder Bluff
+    [22172]  = true,  -- Gift of Friendship: Undercity
+    [22178]  = true,  -- Pledge of Friendship: Stormwind
+    [22320]  = true,  -- Mux's Quality Goods
+    [22568]  = true,  -- Sealed Craftsman's Writ
+    [22648]  = true,  -- Hive'Ashi Dossier
+    [22649]  = true,  -- Hive'Regal Dossier
+    [22650]  = true,  -- Hive'Zora Dossier
+    [22746]  = true,  -- Buccaneer's Uniform
+    [23022]  = true,  -- Curmudgeon's Payoff
+    [23224]  = true,  -- Summer Gift Package
+    [24477]  = true,  -- Jaggal Clam
+    [34743]  = true,  -- Large Borean Clam
+    [45909]  = true,  -- Abyssal Clam
+    [61202]  = true,  -- Soft-Shelled Clam
+    [81655]  = true,  -- Darksoil Clam
+    [4632]   = false, -- Ornate Bronze Lockbox
+    [4633]   = false, -- Heavy Bronze Lockbox
+    [4634]   = false, -- Iron Lockbox
+    [4636]   = false, -- Strong Iron Lockbox
+    [4637]   = false, -- Steel Lockbox
+    [4638]   = false, -- Reinforced Steel Lockbox
+    [189419] = true,  -- Fire Resist Plate Gear
+    [189420] = true,  -- Fire Resist Plate Gear
+    [189421] = true,  -- Fire Resist Leather Gear
+    [189426] = true,  -- Raid Consumables
+    [189427] = true,  -- More Raid Consumables
+    [191656] = true,  -- Death's Essence
+    [243299] = true,  -- Big Bag o' Gold
+    [249900] = true,  -- Regurgitated Seed Pod
+    [270257] = true,  -- Captain Sander's Locker
+    [271994] = true,  -- Undermine Satchel
+    [272151] = true,  -- Damaged Undermine Supply Crate
+    [273318] = true,  -- Pack of Journeyman Supplies
+    [273319] = true,  -- Pack of Apprentice Supplies
+    [273320] = true,  -- Pack of Expert Supplies
+    [273321] = true,  -- Pack of Artisan Supplies
+    [274974] = true,  -- Message in a Bottle
+    [276278] = true,  -- Handful of Coins
+    [276279] = true,  -- Small Bag of Coins
+    [276280] = true,  -- Hefty Sack of Coins
+    [276785] = true,  -- Danitha's Satchel
+    [277534] = true,  -- Arena Spoils
+    [277651] = true,  -- Bundle of Scrolls
+    [280567] = true,  -- Small Sack of Gems
+    [280943] = true,  -- Tome of Tremayne Family Blacksmithing Techniques
+    [281680] = true,  -- Customer Service Care Package
+    [284271] = true,  -- Emergency Cache
+    [284583] = true,  -- Coin Pouch
+    [284584] = true,  -- Coin Pouch
+    [284585] = true,  -- Coin Pouch
+    [284586] = true,  -- Coin Pouch
+    [285168] = true,  -- Theramore Basic Care Package
+    [285169] = true,  -- Theramore Standard Care Package
+    [285170] = true,  -- Theramore Advanced Care Package
+    [285171] = true,  -- Darkspear Basic Care Package
+    [285172] = true,  -- Darkspear Standard Care Package
+    [285173] = true,  -- Darkspear Advanced Care Package
+    [285366] = true,  -- Whirleygig's Supply Stash
+    [286210] = true,  -- A Winter Veil Gift
 }
+
+local function IsLockedTooltipText(text)
+    if not text or type(text) ~= "string" then return false end
+    if AM and AM.IsSecret and AM:IsSecret(text) then return false end
+    if LOCKED and text == LOCKED then return true end
+    local lower = text:lower()
+    return lower == "locked" or lower == "verriegelt" or lower == "verrouillé" or lower == "bloqueado"
+end
+
+local function IsOpenableTooltipText(text)
+    if not text or type(text) ~= "string" then return false end
+    if AM and AM.IsSecret and AM:IsSecret(text) then return false end
+    if (ITEM_OPENABLE and string.find(text, ITEM_OPENABLE, 1, true)) or
+       (ITEM_OPENABLE_PVP and string.find(text, ITEM_OPENABLE_PVP, 1, true)) then
+        return true
+    end
+    local lower = text:lower()
+    return string.find(lower, "right%s*click%s*to%s*open") ~= nil
+        or string.find(lower, "rechtsklick zum öffnen") ~= nil
+        or string.find(lower, "clic droit pour ouvrir") ~= nil
+        or string.find(lower, "haz clic derecho para abrir") ~= nil
+end
+
+function AM:IsContainerSlotLocked(bag, slot)
+    if not bag or not slot then return false end
+
+    if C_TooltipInfo and C_TooltipInfo.GetBagItem then
+        local data = C_TooltipInfo.GetBagItem(bag, slot)
+        if data and data.lines and not (AM and AM.IsSecret and AM:IsSecret(data.lines)) then
+            local lineCount = 0
+            for _, line in ipairs(data.lines) do
+                if line and not (AM and AM.IsSecret and AM:IsSecret(line)) then
+                    lineCount = lineCount + 1
+                    if IsLockedTooltipText(line.leftText) then
+                        return true
+                    end
+                    if line.args and not (AM and AM.IsSecret and AM:IsSecret(line.args)) then
+                        for _, arg in ipairs(line.args) do
+                            if type(arg) == "table" and not (AM and AM.IsSecret and AM:IsSecret(arg)) and IsLockedTooltipText(arg.stringVal) then
+                                return true
+                            end
+                        end
+                    end
+                end
+            end
+            if lineCount > 0 then
+                return false
+            end
+        end
+    end
+
+    local tip = AM.ScanTooltip or (AM.GetScanTooltip and AM.GetScanTooltip())
+    if tip and tip.SetBagItem then
+        tip:SetOwner(WorldFrame, "ANCHOR_NONE")
+        tip:ClearLines()
+        local ok = pcall(tip.SetBagItem, tip, bag, slot)
+        if ok then
+            local numLines = tip:NumLines()
+            if numLines and not (AM and AM.IsSecret and AM:IsSecret(numLines)) and numLines > 0 then
+                local tipName = tip:GetName() or "AltManagerScanTooltip"
+                local isLocked = false
+                for i = 1, numLines do
+                    local leftFS = _G[tipName .. "TextLeft" .. i]
+                    local text = leftFS and leftFS:GetText()
+                    if IsLockedTooltipText(text) then
+                        isLocked = true
+                        break
+                    end
+                end
+                tip:Hide()
+                return isLocked
+            end
+        end
+        tip:Hide()
+    end
+
+    return false
+end
+
+local function SafeGetSlotItemID(bag, slot)
+    local itemID
+    if C_Container and C_Container.GetContainerItemID then
+        itemID = C_Container.GetContainerItemID(bag, slot)
+    elseif GetContainerItemID then
+        itemID = GetContainerItemID(bag, slot)
+    end
+    if itemID and not (AM and AM.IsSecret and AM:IsSecret(itemID)) then
+        return itemID
+    end
+    local link
+    if C_Container and C_Container.GetContainerItemLink then
+        link = C_Container.GetContainerItemLink(bag, slot)
+    elseif GetContainerItemLink then
+        link = GetContainerItemLink(bag, slot)
+    end
+    if link and type(link) == "string" and not (AM and AM.IsSecret and AM:IsSecret(link)) then
+        return tonumber(string.match(link, "item:(%d+)"))
+    end
+    return nil
+end
 
 function AM:IsOpenableContainer(bag, slot, itemID)
     if not bag or not slot then return false end
-    if not itemID then
-        if C_Container and C_Container.GetContainerItemID then
-            itemID = C_Container.GetContainerItemID(bag, slot)
-        elseif GetContainerItemID then
-            itemID = GetContainerItemID(bag, slot)
+    itemID = itemID or SafeGetSlotItemID(bag, slot)
+    if not itemID or (AM and AM.IsSecret and AM:IsSecret(itemID)) then return false end
+
+    -- Check required player level
+    local reqLevel, equipLoc
+    if C_Item and C_Item.GetItemInfo then
+        _, _, _, _, reqLevel, _, _, _, equipLoc = C_Item.GetItemInfo(itemID)
+    elseif GetItemInfo then
+        _, _, _, _, reqLevel, _, _, _, equipLoc = GetItemInfo(itemID)
+    end
+    if reqLevel and not (AM and AM.IsSecret and AM:IsSecret(reqLevel)) then
+        local playerLevel = (UnitLevel and UnitLevel("player")) or 60
+        if reqLevel > playerLevel then
+            return false
         end
     end
-    if not itemID then return false end
+
+    -- 1. Fast path: Known openable containers & clams table
+    local allowed = OPENABLE_CONTAINERS[itemID]
+    if allowed == true then
+        return true
+    elseif allowed == false then
+        return not AM:IsContainerSlotLocked(bag, slot)
+    end
+
+    -- 2. Dynamic fallback for unknown containers: check C_Container item info hasLoot flag
+    local info
+    if C_Container and C_Container.GetContainerItemInfo then
+        info = C_Container.GetContainerItemInfo(bag, slot)
+    end
+    if not info or (AM and AM.IsSecret and AM:IsSecret(info)) then
+        return false
+    end
+    if not info.hasLoot or (AM and AM.IsSecret and AM:IsSecret(info.hasLoot)) then
+        return false
+    end
 
     -- Equipment and bags are never openable containers
-    local equipLoc
-    if C_Item and C_Item.GetItemInfo then
-        _, _, _, _, _, _, _, _, equipLoc = C_Item.GetItemInfo(itemID)
-    elseif GetItemInfo then
-        _, _, _, _, _, _, _, _, equipLoc = GetItemInfo(itemID)
+    if equipLoc and not (AM and AM.IsSecret and AM:IsSecret(equipLoc)) and equipLoc ~= "" then
+        return false
     end
-    if equipLoc and equipLoc ~= "" then return false end
 
     -- Do not open items that start a quest
     if AM.DB and AM.DB.ItemStartsQuest and AM.DB:ItemStartsQuest(itemID, nil, bag, slot) then
         return false
     end
 
-    -- Cooldown check (don't attempt if on cooldown)
-    local start, duration
-    if C_Container and C_Container.GetContainerItemCooldown then
-        start, duration = C_Container.GetContainerItemCooldown(bag, slot)
-    elseif GetContainerItemCooldown then
-        start, duration = GetContainerItemCooldown(bag, slot)
-    end
-    if duration and duration > 0 then return false end
-
-    -- Known clams are always openable
-    if KNOWN_CLAMS[itemID] then
-        return true
+    -- Do not open locked containers
+    if AM:IsContainerSlotLocked(bag, slot) then
+        return false
     end
 
-    -- Scan tooltip for openable indicator and ensure item is not locked
-    if C_TooltipInfo and C_TooltipInfo.GetBagItem then
-        local data = C_TooltipInfo.GetBagItem(bag, slot)
-        if data and data.lines then
-            local isOpenable = false
-            local isLocked = false
-            for _, line in ipairs(data.lines) do
-                local text = line.leftText
-                if text and type(text) == "string" then
-                    local lower = text:lower()
-                    if (ITEM_OPENABLE and string.find(text, ITEM_OPENABLE, 1, true)) or
-                       (ITEM_OPENABLE_PVP and string.find(text, ITEM_OPENABLE_PVP, 1, true)) or
-                       string.find(lower, "right%s*click%s*to%s*open") or
-                       string.find(lower, "rechtsklick zum öffnen") or
-                       string.find(lower, "clic droit pour ouvrir") or
-                       string.find(lower, "haz clic derecho para abrir") then
-                        isOpenable = true
-                    end
-                    if (LOCKED and (text == LOCKED or string.find(text, "^" .. LOCKED))) or
-                       string.find(lower, "locked") or
-                       string.find(lower, "verriegelt") or
-                       string.find(lower, "verrouillé") or
-                       string.find(lower, "bloqueado") then
-                        isLocked = true
-                    end
-                end
-                if line.args then
-                    for _, arg in ipairs(line.args) do
-                        if type(arg) == "table" and arg.stringVal and type(arg.stringVal) == "string" then
-                            local lower = arg.stringVal:lower()
-                            if (ITEM_OPENABLE and string.find(arg.stringVal, ITEM_OPENABLE, 1, true)) or
-                               (ITEM_OPENABLE_PVP and string.find(arg.stringVal, ITEM_OPENABLE_PVP, 1, true)) or
-                               string.find(lower, "right%s*click%s*to%s*open") or
-                               string.find(lower, "rechtsklick zum öffnen") or
-                               string.find(lower, "clic droit pour ouvrir") or
-                               string.find(lower, "haz clic derecho para abrir") then
-                                isOpenable = true
-                            end
-                            if (LOCKED and (arg.stringVal == LOCKED or string.find(arg.stringVal, "^" .. LOCKED))) or
-                               string.find(lower, "locked") or
-                               string.find(lower, "verriegelt") or
-                               string.find(lower, "verrouillé") or
-                               string.find(lower, "bloqueado") then
-                                isLocked = true
-                            end
-                        end
-                    end
-                end
-            end
-            if isLocked then return false end
-            if isOpenable then return true end
-        end
-    end
-
-    local tip = AM.ScanTooltip or (AM.GetScanTooltip and AM.GetScanTooltip())
-    if tip and tip.SetBagItem then
-        tip:ClearLines()
-        tip:SetOwner(WorldFrame, "ANCHOR_NONE")
-        local ok = pcall(tip.SetBagItem, tip, bag, slot)
-        if ok then
-            local numLines = tip:NumLines()
-            if numLines and numLines > 0 then
-                local isOpenable = false
-                local isLocked = false
-                local tipName = tip:GetName() or "AltManagerScanTooltip"
-                for i = 1, numLines do
-                    local leftFS = _G[tipName .. "TextLeft" .. i]
-                    local text = leftFS and leftFS:GetText()
-                    if text and type(text) == "string" then
-                        local lower = text:lower()
-                        if (ITEM_OPENABLE and string.find(text, ITEM_OPENABLE, 1, true)) or
-                           (ITEM_OPENABLE_PVP and string.find(text, ITEM_OPENABLE_PVP, 1, true)) or
-                           string.find(lower, "right%s*click%s*to%s*open") or
-                           string.find(lower, "rechtsklick zum öffnen") or
-                           string.find(lower, "clic droit pour ouvrir") or
-                           string.find(lower, "haz clic derecho para abrir") then
-                            isOpenable = true
-                        end
-                        if (LOCKED and (text == LOCKED or string.find(text, "^" .. LOCKED))) or
-                           string.find(lower, "locked") or
-                           string.find(lower, "verriegelt") or
-                           string.find(lower, "verrouillé") or
-                           string.find(lower, "bloqueado") then
-                            isLocked = true
-                        end
-                    end
-                end
-                if isLocked then return false end
-                if isOpenable then return true end
-            end
-        end
-    end
-
-    return false
+    return true
 end
 
 function AM:GetTotalFreeBagSlots()
     local totalFree = 0
-    for bag = 0, NUM_BAG_SLOTS do
-        local free
+    local numBags = (Constants and Constants.InventoryConstants and Constants.InventoryConstants.NumBagSlots) or NUM_BAG_SLOTS or 4
+    for bag = 0, numBags do
+        local free, family
         if C_Container and C_Container.GetContainerNumFreeSlots then
-            free = C_Container.GetContainerNumFreeSlots(bag)
+            free, family = C_Container.GetContainerNumFreeSlots(bag)
         elseif GetContainerNumFreeSlots then
-            free = GetContainerNumFreeSlots(bag)
+            free, family = GetContainerNumFreeSlots(bag)
         end
-        if free then totalFree = totalFree + free end
+        if free and not (AM and AM.IsSecret and AM:IsSecret(free)) and (family == nil or family == 0) then
+            totalFree = totalFree + free
+        end
     end
     return totalFree
 end
 
 function AM:FindNextOpenableContainer()
-    for bag = 0, NUM_BAG_SLOTS do
+    local numBags = (Constants and Constants.InventoryConstants and Constants.InventoryConstants.NumBagSlots) or NUM_BAG_SLOTS or 4
+    for bag = 0, numBags do
         local slots
         if C_Container and C_Container.GetContainerNumSlots then
             slots = C_Container.GetContainerNumSlots(bag)
         elseif GetContainerNumSlots then
             slots = GetContainerNumSlots(bag)
         end
-        if slots then
+        if slots and not (AM and AM.IsSecret and AM:IsSecret(slots)) then
             for slot = 1, slots do
                 local key = bag .. "_" .. slot
                 if not (AM.ignoredOpenSlots and AM.ignoredOpenSlots[key]) then
-                    local itemID
-                    if C_Container and C_Container.GetContainerItemID then
-                        itemID = C_Container.GetContainerItemID(bag, slot)
-                    elseif GetContainerItemID then
-                        itemID = GetContainerItemID(bag, slot)
-                    end
+                    local itemID = SafeGetSlotItemID(bag, slot)
                     if itemID and AM:IsOpenableContainer(bag, slot, itemID) then
                         return bag, slot, itemID
                     end
@@ -408,53 +669,95 @@ function AM:HasOpenableContainers()
     return b ~= nil
 end
 
+local function IsPlayerCastingSafe()
+    if C_Secrets and C_Secrets.ShouldUnitSpellCastingBeSecret and C_Secrets.ShouldUnitSpellCastingBeSecret("player") then
+        return true
+    end
+    if UnitCastingInfo then
+        local ok, name = pcall(UnitCastingInfo, "player")
+        if ok and name and not (AM and AM.IsSecret and AM:IsSecret(name)) then
+            return true
+        end
+    end
+    if UnitChannelInfo then
+        local ok, name = pcall(UnitChannelInfo, "player")
+        if ok and name and not (AM and AM.IsSecret and AM:IsSecret(name)) then
+            return true
+        end
+    end
+    return false
+end
+
+local function IsInteractionWindowOpen()
+    return (MerchantFrame and MerchantFrame:IsShown())
+        or (MailFrame and MailFrame:IsShown())
+        or (TradeFrame and TradeFrame:IsShown())
+        or (BankFrame and BankFrame:IsShown())
+        or (GuildBankFrame and GuildBankFrame:IsShown())
+        or (AuctionFrame and AuctionFrame:IsShown())
+        or (AuctionHouseFrame and AuctionHouseFrame:IsShown())
+        or (GossipFrame and GossipFrame:IsShown())
+        or (QuestFrame and QuestFrame:IsShown())
+        or (LootFrame and LootFrame:IsShown())
+end
+
 function AM:StopAutoOpenContainers()
     AM.isOpeningContainers = false
     if AM.openContainerFrame then
         AM.openContainerFrame:SetScript("OnUpdate", nil)
     end
     AM.ignoredOpenSlots = nil
+    AM.pendingContainerOpen = nil
 end
 
 function AM:StartAutoOpenContainers()
     if AM.isOpeningContainers then return end
-    if InCombatLockdown and InCombatLockdown() then return end
+    if (InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player")) then return end
     if UnitIsDeadOrGhost and UnitIsDeadOrGhost("player") then return end
     if not AM.DB or not AM.DB.IsAutoOpenContainersEnabled or not AM.DB:IsAutoOpenContainersEnabled() then
         return
     end
 
-    local firstBag, firstSlot, firstID = AM:FindNextOpenableContainer()
+    local firstBag = AM:FindNextOpenableContainer()
     if not firstBag then return end
 
     AM.isOpeningContainers = true
     AM.ignoredOpenSlots = {}
-
-    if not AM.openContainerFrame then
-        AM.openContainerFrame = CreateFrame("Frame")
-        AM.openContainerFrame:RegisterEvent("LOOT_OPENED")
-        AM.openContainerFrame:SetScript("OnEvent", function(self, event)
-            if event == "LOOT_OPENED" and AM.isOpeningContainers then
-                local numLoot = (GetNumLootItems and GetNumLootItems()) or 0
-                if numLoot > 0 then
-                    for i = 1, numLoot do
-                        if LootSlot then LootSlot(i) end
-                    end
-                end
-            end
-        end)
-    end
-
-    local elapsedSinceLastOpen = 0
+    AM.pendingContainerOpen = nil
     local openedCount = 0
     local retryCount = 0
     local lastBag, lastSlot, lastItemID = nil, nil, nil
 
+    if not AM.openContainerFrame then
+        AM.openContainerFrame = CreateFrame("Frame")
+        pcall(AM.openContainerFrame.RegisterEvent, AM.openContainerFrame, "LOOT_READY")
+        pcall(AM.openContainerFrame.RegisterEvent, AM.openContainerFrame, "LOOT_OPENED")
+    end
+
+    AM.openContainerFrame:SetScript("OnEvent", function(self, event)
+        if (event == "LOOT_READY" or event == "LOOT_OPENED") and AM.isOpeningContainers then
+            if AM.pendingContainerOpen then
+                openedCount = openedCount + 1
+                retryCount = 0
+                AM.pendingContainerOpen = nil
+            end
+            local numLoot = (GetNumLootItems and GetNumLootItems()) or 0
+            if numLoot and not (AM and AM.IsSecret and AM:IsSecret(numLoot)) and numLoot > 0 then
+                for i = 1, numLoot do
+                    if LootSlot then LootSlot(i) end
+                end
+            end
+        end
+    end)
+
+    local elapsedSinceLastOpen = 0.25
+
     AM.openContainerFrame:SetScript("OnUpdate", function(self, elapsed)
         elapsedSinceLastOpen = elapsedSinceLastOpen + elapsed
-        if elapsedSinceLastOpen < 0.6 then return end
+        if elapsedSinceLastOpen < 0.3 then return end
+        elapsedSinceLastOpen = 0
 
-        if (InCombatLockdown and InCombatLockdown()) or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then
+        if (InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player")) or (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) then
             AM:StopAutoOpenContainers()
             return
         end
@@ -464,8 +767,13 @@ function AM:StartAutoOpenContainers()
             return
         end
 
-        -- If casting or channeling (e.g. Opening cast bar), wait
-        if (UnitCastingInfo and UnitCastingInfo("player")) or (UnitChannelInfo and UnitChannelInfo("player")) then
+        -- Do not break stealth
+        if IsStealthed and IsStealthed() then
+            return
+        end
+
+        -- If casting or channeling, wait
+        if IsPlayerCastingSafe() then
             return
         end
 
@@ -474,10 +782,15 @@ function AM:StartAutoOpenContainers()
             return
         end
 
-        -- If LootFrame is open, try looting it and wait for it to close
+        -- If LootFrame is open from our container open, loot it and wait for it to close
         if LootFrame and LootFrame:IsShown() then
+            if AM.pendingContainerOpen then
+                openedCount = openedCount + 1
+                retryCount = 0
+                AM.pendingContainerOpen = nil
+            end
             local numLoot = (GetNumLootItems and GetNumLootItems()) or 0
-            if numLoot > 0 then
+            if numLoot and not (AM and AM.IsSecret and AM:IsSecret(numLoot)) and numLoot > 0 then
                 for i = 1, numLoot do
                     if LootSlot then LootSlot(i) end
                 end
@@ -485,10 +798,8 @@ function AM:StartAutoOpenContainers()
             return
         end
 
-        local freeSlots = AM:GetTotalFreeBagSlots()
-        if freeSlots <= 0 then
-            AM:StopAutoOpenContainers()
-            print("|cffffff00AltManager|r: Bags are full. Stopping Auto-Open.")
+        -- Never call UseContainerItem while Merchant/Mail/Bank/Auction/Trade/Gossip/Quest is open
+        if IsInteractionWindowOpen() then
             return
         end
 
@@ -502,21 +813,30 @@ function AM:StartAutoOpenContainers()
             return
         end
 
+        local freeSlots = AM:GetTotalFreeBagSlots()
+        if freeSlots <= 0 then
+            AM:StopAutoOpenContainers()
+            print("|cffffff00AltManager|r: Bags are full. Stopping Auto-Open.")
+            return
+        end
+
         local info
         if C_Container and C_Container.GetContainerItemInfo then
             info = C_Container.GetContainerItemInfo(bag, slot)
         end
-        if info and info.isLocked then
+        if info and not (AM and AM.IsSecret and AM:IsSecret(info)) and info.isLocked and not (AM and AM.IsSecret and AM:IsSecret(info.isLocked)) then
             return -- Wait for server lock to clear
         end
 
-        -- Stuck detection: if same bag/slot fails 5 times, skip it
+        -- Stuck detection: if same bag/slot is refused 8 times (~2.4s, outlasting any 1.5s GCD), skip it for this pass
         if bag == lastBag and slot == lastSlot and itemID == lastItemID then
             retryCount = retryCount + 1
-            if retryCount >= 5 then
+            if retryCount >= 8 then
                 local key = bag .. "_" .. slot
                 AM.ignoredOpenSlots[key] = true
+                AM.pendingContainerOpen = nil
                 retryCount = 0
+                return
             end
         else
             lastBag = bag
@@ -525,8 +845,7 @@ function AM:StartAutoOpenContainers()
             retryCount = 0
         end
 
-        elapsedSinceLastOpen = 0
-        openedCount = openedCount + 1
+        AM.pendingContainerOpen = true
 
         if C_Container and C_Container.UseContainerItem then
             C_Container.UseContainerItem(bag, slot)
@@ -1004,11 +1323,37 @@ end
 
 
 local autoActionsFrame = CreateFrame("Frame")
-autoActionsFrame:RegisterEvent("MERCHANT_SHOW")
-autoActionsFrame:RegisterEvent("BAG_UPDATE_DELAYED")
-autoActionsFrame:RegisterEvent("LOOT_CLOSED")
-autoActionsFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
-autoActionsFrame:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+local AUTO_OPEN_TRIGGER_EVENTS = {
+    "MERCHANT_SHOW",
+    "MERCHANT_CLOSED",
+    "MAIL_CLOSED",
+    "BANKFRAME_CLOSED",
+    "TRADE_CLOSED",
+    "GOSSIP_CLOSED",
+    "QUEST_FINISHED",
+    "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
+    "BAG_UPDATE_DELAYED",
+    "BAG_NEW_ITEMS_UPDATED",
+    "LOOT_CLOSED",
+    "CHAT_MSG_LOOT",
+    "PLAYER_REGEN_ENABLED",
+    "PLAYER_ENTERING_WORLD",
+    "GET_ITEM_INFO_RECEIVED",
+}
+for _, ev in ipairs(AUTO_OPEN_TRIGGER_EVENTS) do
+    pcall(autoActionsFrame.RegisterEvent, autoActionsFrame, ev)
+end
+
+local function TryTriggerAutoOpen()
+    if AM.DB and AM.DB.IsAutoOpenContainersEnabled and AM.DB:IsAutoOpenContainersEnabled() then
+        if not ((InCombatLockdown and InCombatLockdown()) or (UnitAffectingCombat and UnitAffectingCombat("player"))) and not AM.isOpeningContainers then
+            if AM:HasOpenableContainers() then
+                AM:StartAutoOpenContainers()
+            end
+        end
+    end
+end
+
 autoActionsFrame:SetScript("OnEvent", function(self, event)
     if event == "MERCHANT_SHOW" then
         if AM.DB and AM.DB.IsAutoSellTrashEnabled and AM.DB:IsAutoSellTrashEnabled() then
@@ -1026,17 +1371,19 @@ autoActionsFrame:SetScript("OnEvent", function(self, event)
                 end
             end
         end
-        if AM.DB and AM.DB.IsAutoOpenContainersEnabled and AM.DB:IsAutoOpenContainersEnabled() then
-            AM:StartAutoOpenContainers()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        if C_Timer and C_Timer.After then
+            C_Timer.After(2.0, TryTriggerAutoOpen)
+        else
+            TryTriggerAutoOpen()
         end
-    elseif event == "BAG_UPDATE_DELAYED" or event == "LOOT_CLOSED" or event == "PLAYER_REGEN_ENABLED" or event == "GET_ITEM_INFO_RECEIVED" then
-        if AM.DB and AM.DB.IsAutoOpenContainersEnabled and AM.DB:IsAutoOpenContainersEnabled() then
-            if not (InCombatLockdown and InCombatLockdown()) and not AM.isOpeningContainers then
-                if AM:HasOpenableContainers() then
-                    AM:StartAutoOpenContainers()
-                end
-            end
+    elseif event == "TRADE_CLOSED" then
+        TryTriggerAutoOpen()
+        if C_Timer and C_Timer.After then
+            C_Timer.After(0.6, TryTriggerAutoOpen)
         end
+    else
+        TryTriggerAutoOpen()
     end
 end)
 
