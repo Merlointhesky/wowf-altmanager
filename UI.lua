@@ -1,6 +1,60 @@
 local addonName, AM = ...
 
 AM.UI = {}
+AM.UI.activeTab = "CHARACTERS"
+
+local THEME = {
+    bg          = { 0.17, 0.13, 0.09, 0.96 },
+    headerBg    = { 0.24, 0.16, 0.09, 1.00 },
+    footerBg    = { 0.21, 0.14, 0.08, 1.00 },
+    rowEven     = { 0.27, 0.21, 0.14, 0.74 },
+    rowOdd      = { 0.21, 0.16, 0.11, 0.62 },
+    rowHover    = { 0.36, 0.27, 0.17, 0.88 },
+    border      = { 0.46, 0.34, 0.20, 1.00 },
+    rowBorder   = { 0.38, 0.28, 0.17, 0.75 },
+    accent      = { 0.90, 0.70, 0.22, 1.00 },
+    redBtn      = { 0.54, 0.10, 0.10, 0.95 },
+    redBtnHover = { 0.72, 0.15, 0.15, 1.00 },
+    ready       = { 0.25, 0.85, 0.42, 1.00 },
+    onCd        = { 0.98, 0.62, 0.18, 1.00 },
+    muted       = { 0.78, 0.70, 0.56, 1.00 },
+}
+
+local function ApplyBackdrop(f, bgColor, borderColor)
+    if not f or not f.SetBackdrop then return end
+    f:SetBackdrop({
+        bgFile = "Interface\\Buttons\\WHITE8X8",
+        edgeFile = "Interface\\Buttons\\WHITE8X8",
+        tile = false,
+        edgeSize = 1,
+        insets = { left = 1, right = 1, top = 1, bottom = 1 },
+    })
+    local bg = bgColor or THEME.bg
+    local bd = borderColor or THEME.border
+    f:SetBackdropColor(bg[1], bg[2], bg[3], bg[4] or 1)
+    f:SetBackdropBorderColor(bd[1], bd[2], bd[3], bd[4] or 1)
+end
+
+local function FormatCooldownRemaining(rem)
+    if not rem or rem <= 0 then
+        return "Ready"
+    end
+    local days = math.floor(rem / 86400)
+    local hours = math.floor((rem % 86400) / 3600)
+    local mins = math.floor((rem % 3600) / 60)
+    if days > 0 then
+        return string.format("%dd %dh", days, hours)
+    elseif hours > 0 then
+        return string.format("%dh %dm", hours, mins)
+    else
+        return string.format("%dm", math.max(1, mins))
+    end
+end
+
+local function FormatAvailableAt(expiresAt)
+    if not expiresAt or expiresAt <= 0 then return "Now" end
+    return date("%a %m/%d at %H:%M", expiresAt)
+end
 
 local function FormatGold(money)
     money = tonumber(money) or 0
@@ -95,10 +149,10 @@ function AM.UI:LoadMinimapPosition()
     end
 end
 
--- 2. Main Interface Frame
-AM.UI.MainFrame = CreateFrame("Frame", "AltManagerMainFrame", UIParent, "BasicFrameTemplateWithInset")
+-- 2. Main Interface Frame (Modern Dark Slate)
+AM.UI.MainFrame = CreateFrame("Frame", "AltManagerMainFrame", UIParent, "BackdropTemplate")
 local frame = AM.UI.MainFrame
-frame:SetSize(750, 450)
+frame:SetSize(920, 470)
 frame:SetPoint("CENTER")
 frame:Hide()
 frame:SetMovable(true)
@@ -106,6 +160,8 @@ frame:EnableMouse(true)
 frame:RegisterForDrag("LeftButton")
 frame:SetScript("OnDragStart", frame.StartMoving)
 frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+ApplyBackdrop(frame, THEME.bg, THEME.border)
+
 -- Hide Item Viewer when Main Frame is hidden
 frame:SetScript("OnHide", function()
     if AM.UI.ItemViewer then
@@ -113,29 +169,143 @@ frame:SetScript("OnHide", function()
     end
 end)
 
-frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-frame.title:SetPoint("CENTER", frame.TitleBg, "CENTER", 0, 0)
-frame.title:SetText("Alt Manager")
+-- Header Bar
+frame.header = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+frame.header:SetHeight(34)
+frame.header:SetPoint("TOPLEFT", 1, -1)
+frame.header:SetPoint("TOPRIGHT", -1, -1)
+ApplyBackdrop(frame.header, THEME.headerBg, THEME.border)
+
+frame.headerIcon = frame.header:CreateTexture(nil, "ARTWORK")
+frame.headerIcon:SetSize(18, 18)
+frame.headerIcon:SetPoint("LEFT", 12, 0)
+frame.headerIcon:SetTexture("Interface\\Icons\\INV_Misc_Bag_08")
+frame.headerIcon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+frame.title = frame.header:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+frame.title:SetPoint("LEFT", frame.headerIcon, "RIGHT", 8, 0)
+frame.title:SetText("Forever Alt Manager")
+frame.title:SetTextColor(0.98, 0.86, 0.52)
+
+frame.closeBtn = CreateFrame("Button", nil, frame.header, "BackdropTemplate")
+frame.closeBtn:SetSize(22, 22)
+frame.closeBtn:SetPoint("RIGHT", -8, 0)
+ApplyBackdrop(frame.closeBtn, THEME.redBtn, THEME.border)
+frame.closeBtn.text = frame.closeBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+frame.closeBtn.text:SetPoint("CENTER", 0, 1)
+frame.closeBtn.text:SetText("×")
+frame.closeBtn.text:SetTextColor(1, 0.92, 0.75)
+frame.closeBtn:SetScript("OnEnter", function(self)
+    self:SetBackdropColor(THEME.redBtnHover[1], THEME.redBtnHover[2], THEME.redBtnHover[3], 1)
+    self.text:SetTextColor(1, 1, 1)
+end)
+frame.closeBtn:SetScript("OnLeave", function(self)
+    self:SetBackdropColor(THEME.redBtn[1], THEME.redBtn[2], THEME.redBtn[3], THEME.redBtn[4])
+    self.text:SetTextColor(1, 0.92, 0.75)
+end)
+frame.closeBtn:SetScript("OnClick", function() frame:Hide() end)
 
 -- Register for Escape Key closure
 tinsert(UISpecialFrames, "AltManagerMainFrame")
 
--- Total Gold Footer
-frame.totalGoldText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-frame.totalGoldText:SetPoint("BOTTOMLEFT", 15, 12)
-frame.totalGoldText:SetText("Account Wealth:")
+-- Sub-header Tab Bar
+frame.tabBar = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+frame.tabBar:SetHeight(30)
+frame.tabBar:SetPoint("TOPLEFT", frame.header, "BOTTOMLEFT", 0, 1)
+frame.tabBar:SetPoint("TOPRIGHT", frame.header, "BOTTOMRIGHT", 0, 1)
+ApplyBackdrop(frame.tabBar, { 0.19, 0.13, 0.08, 1.0 }, THEME.border)
 
-frame.totalGoldValue = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-frame.totalGoldValue:SetPoint("LEFT", frame.totalGoldText, "RIGHT", 5, 0)
+local function CreateModernTab(parent, text, tabKey)
+    local tab = CreateFrame("Button", nil, parent)
+    tab:SetSize(120, 28)
+    tab.tabKey = tabKey
+
+    tab.bg = tab:CreateTexture(nil, "BACKGROUND")
+    tab.bg:SetAllPoints()
+    tab.bg:SetColorTexture(0, 0, 0, 0)
+
+    tab.label = tab:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    tab.label:SetPoint("CENTER", 0, 1)
+    tab.label:SetText(text)
+
+    tab.underline = tab:CreateTexture(nil, "OVERLAY")
+    tab.underline:SetHeight(2)
+    tab.underline:SetPoint("BOTTOMLEFT", 6, 0)
+    tab.underline:SetPoint("BOTTOMRIGHT", -6, 0)
+    tab.underline:SetColorTexture(THEME.accent[1], THEME.accent[2], THEME.accent[3], 1)
+    tab.underline:Hide()
+
+    tab:SetScript("OnEnter", function(self)
+        if AM.UI.activeTab ~= self.tabKey then
+            self.bg:SetColorTexture(1, 1, 1, 0.04)
+            self.label:SetTextColor(0.92, 0.94, 0.98)
+        end
+    end)
+    tab:SetScript("OnLeave", function(self)
+        if AM.UI.activeTab ~= self.tabKey then
+            self.bg:SetColorTexture(0, 0, 0, 0)
+            self.label:SetTextColor(THEME.muted[1], THEME.muted[2], THEME.muted[3])
+        end
+    end)
+    tab:SetScript("OnClick", function(self)
+        AM.UI:SetActiveTab(self.tabKey)
+    end)
+    return tab
+end
+
+frame.tabCharacters = CreateModernTab(frame.tabBar, "Characters", "CHARACTERS")
+frame.tabCharacters:SetPoint("LEFT", 10, 0)
+
+frame.tabCooldowns = CreateModernTab(frame.tabBar, "Cooldowns", "COOLDOWNS")
+frame.tabCooldowns:SetPoint("LEFT", frame.tabCharacters, "RIGHT", 4, 0)
+
+-- Column Header Strip
+frame.colHeader = CreateFrame("Frame", nil, frame)
+frame.colHeader:SetHeight(22)
+frame.colHeader:SetPoint("TOPLEFT", frame.tabBar, "BOTTOMLEFT", 10, -4)
+frame.colHeader:SetPoint("TOPRIGHT", frame.tabBar, "BOTTOMRIGHT", -28, -4)
+
+local function MakeColLabel(text, point, relX, justify)
+    local fs = frame.colHeader:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fs:SetPoint(point, relX, 0)
+    fs:SetText(text)
+    fs:SetTextColor(THEME.muted[1], THEME.muted[2], THEME.muted[3])
+    if justify then fs:SetJustifyH(justify) end
+    return fs
+end
+
+frame.colChar   = MakeColLabel("CHARACTER", "LEFT", 10)
+frame.colStore  = MakeColLabel("STORAGE", "LEFT", 215)
+frame.colProf   = MakeColLabel("PROFESSIONS", "LEFT", 330)
+frame.colGold   = MakeColLabel("GOLD", "RIGHT", -62, "RIGHT")
+frame.colCDs    = MakeColLabel("COOLDOWNS & AVAILABILITY", "LEFT", 215)
+frame.colCDs:Hide()
+
+-- Footer Bar
+frame.footer = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+frame.footer:SetHeight(34)
+frame.footer:SetPoint("BOTTOMLEFT", 1, 1)
+frame.footer:SetPoint("BOTTOMRIGHT", -1, 1)
+ApplyBackdrop(frame.footer, THEME.footerBg, THEME.border)
+
+-- Total Gold Footer
+frame.totalGoldText = frame.footer:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+frame.totalGoldText:SetPoint("LEFT", 14, 0)
+frame.totalGoldText:SetText("Account Wealth:")
+frame.totalGoldText:SetTextColor(0.82, 0.84, 0.90)
+
+frame.totalGoldValue = frame.footer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+frame.totalGoldValue:SetPoint("LEFT", frame.totalGoldText, "RIGHT", 6, 0)
 frame.totalGoldValue:SetText("0")
 
 -- Show Ignored Checkbox
-frame.showIgnoredCheck = CreateFrame("CheckButton", "AltManagerShowIgnoredCheck", frame, "UICheckButtonTemplate")
+frame.showIgnoredCheck = CreateFrame("CheckButton", "AltManagerShowIgnoredCheck", frame.footer, "UICheckButtonTemplate")
 frame.showIgnoredCheck:SetSize(20, 20)
-frame.showIgnoredCheck:SetPoint("BOTTOMRIGHT", -110, 8)
+frame.showIgnoredCheck:SetPoint("RIGHT", -95, 0)
 frame.showIgnoredCheck.text = frame.showIgnoredCheck:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
 frame.showIgnoredCheck.text:SetPoint("LEFT", frame.showIgnoredCheck, "RIGHT", 2, 0)
 frame.showIgnoredCheck.text:SetText("Show Ignored")
+frame.showIgnoredCheck.text:SetTextColor(0.78, 0.80, 0.86)
 frame.showIgnoredCheck:SetChecked(false)
 frame.showIgnoredCheck:SetScript("OnClick", function(self)
     AM.UI.showIgnored = self:GetChecked()
@@ -143,9 +313,9 @@ frame.showIgnoredCheck:SetScript("OnClick", function(self)
 end)
 
 -- Global Item Search Box across Alts
-frame.searchBox = CreateFrame("EditBox", "AltManagerMainSearchBox", frame, "SearchBoxTemplate")
+frame.searchBox = CreateFrame("EditBox", "AltManagerMainSearchBox", frame.footer, "SearchBoxTemplate")
 frame.searchBox:SetSize(160, 20)
-frame.searchBox:SetPoint("RIGHT", frame.showIgnoredCheck, "LEFT", -15, 0)
+frame.searchBox:SetPoint("RIGHT", frame.showIgnoredCheck, "LEFT", -16, 0)
 frame.searchBox:SetScript("OnTextChanged", function(self)
     if SearchBoxTemplate_OnTextChanged then
         SearchBoxTemplate_OnTextChanged(self)
@@ -159,39 +329,74 @@ frame.searchBox:SetScript("OnTextChanged", function(self)
     end
 end)
 
-frame.searchLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-frame.searchLabel:SetPoint("RIGHT", frame.searchBox, "LEFT", -6, 0)
+frame.searchLabel = frame.footer:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+frame.searchLabel:SetPoint("RIGHT", frame.searchBox, "LEFT", -8, 0)
 frame.searchLabel:SetText("Search Alts:")
+frame.searchLabel:SetTextColor(0.78, 0.80, 0.86)
 
-
--- Container for character rows
+-- Container for character/cooldown rows
 frame.scrollFrame = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-frame.scrollFrame:SetPoint("TOPLEFT", 10, -30)
-frame.scrollFrame:SetPoint("BOTTOMRIGHT", -30, 30)
+frame.scrollFrame:SetPoint("TOPLEFT", 10, -90)
+frame.scrollFrame:SetPoint("BOTTOMRIGHT", -28, 38)
 frame.scrollChild = CreateFrame("Frame")
-frame.scrollChild:SetSize(710, 1)
+frame.scrollChild:SetSize(880, 1)
 frame.scrollFrame:SetScrollChild(frame.scrollChild)
 
--- 3. Item Viewer Sub-Frame
-AM.UI.ItemViewer = CreateFrame("Frame", "AltManagerItemViewer", frame, "BasicFrameTemplateWithInset")
-local viewer = AM.UI.ItemViewer
-viewer:SetSize(400, 450)
-viewer:SetPoint("TOPLEFT", frame, "TOPRIGHT", 5, 0)
-viewer:Hide()
+-- Periodic refresh for Cooldowns tab
+local cdRefreshElapsed = 0
+frame:SetScript("OnUpdate", function(self, elapsed)
+    if AM.UI.activeTab ~= "COOLDOWNS" then return end
+    cdRefreshElapsed = cdRefreshElapsed + elapsed
+    if cdRefreshElapsed >= 10 then
+        cdRefreshElapsed = 0
+        AM.UI:RefreshData()
+    end
+end)
 
-viewer.title = viewer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-viewer.title:SetPoint("CENTER", viewer.TitleBg, "CENTER", 0, 0)
+-- 3. Item Viewer Sub-Frame (Matching Dark Slate)
+AM.UI.ItemViewer = CreateFrame("Frame", "AltManagerItemViewer", frame, "BackdropTemplate")
+local viewer = AM.UI.ItemViewer
+viewer:SetSize(410, 470)
+viewer:SetPoint("TOPLEFT", frame, "TOPRIGHT", 6, 0)
+viewer:Hide()
+ApplyBackdrop(viewer, THEME.bg, THEME.border)
+
+viewer.header = CreateFrame("Frame", nil, viewer, "BackdropTemplate")
+viewer.header:SetHeight(34)
+viewer.header:SetPoint("TOPLEFT", 1, -1)
+viewer.header:SetPoint("TOPRIGHT", -1, -1)
+ApplyBackdrop(viewer.header, THEME.headerBg, THEME.border)
+
+viewer.title = viewer.header:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+viewer.title:SetPoint("LEFT", 12, 0)
+viewer.title:SetTextColor(0.98, 0.86, 0.52)
+
+viewer.closeBtn = CreateFrame("Button", nil, viewer.header, "BackdropTemplate")
+viewer.closeBtn:SetSize(22, 22)
+viewer.closeBtn:SetPoint("RIGHT", -8, 0)
+ApplyBackdrop(viewer.closeBtn, THEME.redBtn, THEME.border)
+viewer.closeBtn.text = viewer.closeBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+viewer.closeBtn.text:SetPoint("CENTER", 0, 1)
+viewer.closeBtn.text:SetText("×")
+viewer.closeBtn.text:SetTextColor(1, 0.92, 0.75)
+viewer.closeBtn:SetScript("OnEnter", function(self)
+    self:SetBackdropColor(THEME.redBtnHover[1], THEME.redBtnHover[2], THEME.redBtnHover[3], 1)
+end)
+viewer.closeBtn:SetScript("OnLeave", function(self)
+    self:SetBackdropColor(THEME.redBtn[1], THEME.redBtn[2], THEME.redBtn[3], THEME.redBtn[4])
+end)
+viewer.closeBtn:SetScript("OnClick", function() viewer:Hide() end)
 
 viewer.scrollFrame = CreateFrame("ScrollFrame", nil, viewer, "UIPanelScrollFrameTemplate")
-viewer.scrollFrame:SetPoint("TOPLEFT", 10, -30)
-viewer.scrollFrame:SetPoint("BOTTOMRIGHT", -30, 10)
+viewer.scrollFrame:SetPoint("TOPLEFT", 10, -40)
+viewer.scrollFrame:SetPoint("BOTTOMRIGHT", -28, 10)
 viewer.scrollChild = CreateFrame("Frame")
-viewer.scrollChild:SetSize(340, 1)
+viewer.scrollChild:SetSize(360, 1)
 viewer.scrollFrame:SetScrollChild(viewer.scrollChild)
 
-viewer.sortBtn = CreateFrame("Button", nil, viewer, "UIPanelButtonTemplate")
+viewer.sortBtn = CreateFrame("Button", nil, viewer.header, "UIPanelButtonTemplate")
 viewer.sortBtn:SetSize(90, 22)
-viewer.sortBtn:SetPoint("TOPRIGHT", viewer, "TOPRIGHT", -30, -4)
+viewer.sortBtn:SetPoint("RIGHT", viewer.closeBtn, "LEFT", -8, 0)
 viewer.sortBtn:SetText("Sort: Rarity")
 viewer.sortMode = "RARITY"
 viewer.sortBtn:Hide()
@@ -957,57 +1162,124 @@ function AM.UI:ShowAuctions(charName)
     viewer.scrollChild:SetHeight((index - 1) * rowHeight)
 end
 
+function AM.UI:SetActiveTab(tabKey, skipRefresh)
+    AM.UI.activeTab = tabKey or "CHARACTERS"
+    local f = AM.UI.MainFrame
+    if not f then return end
+
+    local function StyleTab(tab, isActive)
+        if not tab then return end
+        if isActive then
+            tab.label:SetTextColor(1, 0.92, 0.70)
+            tab.bg:SetColorTexture(THEME.redBtn[1], THEME.redBtn[2], THEME.redBtn[3], 0.55)
+            tab.underline:Show()
+        else
+            tab.label:SetTextColor(THEME.muted[1], THEME.muted[2], THEME.muted[3])
+            tab.bg:SetColorTexture(0, 0, 0, 0)
+            tab.underline:Hide()
+        end
+    end
+
+    local isChars = (AM.UI.activeTab == "CHARACTERS")
+    StyleTab(f.tabCharacters, isChars)
+    StyleTab(f.tabCooldowns, not isChars)
+
+    if f.colStore then f.colStore:SetShown(isChars) end
+    if f.colProf then f.colProf:SetShown(isChars) end
+    if f.colGold then f.colGold:SetShown(isChars) end
+    if f.colCDs then f.colCDs:SetShown(not isChars) end
+
+    if not skipRefresh and AM.UI.RefreshData then
+        AM.UI:RefreshData()
+    end
+end
+
 function AM.UI:ToggleMainFrame()
     if AM.UI.MainFrame:IsShown() then
         AM.UI.MainFrame:Hide()
     else
-        AM.UI:RefreshData()
+        AM.UI:SetActiveTab(AM.UI.activeTab or "CHARACTERS")
         AM.UI.MainFrame:Show()
     end
 end
 
+-- Initialize default tab visuals
+AM.UI:SetActiveTab("CHARACTERS", true)
+
 local rows = {}
+local cdRows = {}
+
+local function SetupModernRowEvents(row, index)
+    row.baseColor = (index % 2 == 0) and THEME.rowEven or THEME.rowOdd
+    ApplyBackdrop(row, row.baseColor, THEME.rowBorder)
+    row:EnableMouse(true)
+    row:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(THEME.rowHover[1], THEME.rowHover[2], THEME.rowHover[3], THEME.rowHover[4])
+        self:SetBackdropBorderColor(THEME.accent[1], THEME.accent[2], THEME.accent[3], 0.75)
+    end)
+    row:SetScript("OnLeave", function(self)
+        local c = self.baseColor or THEME.rowOdd
+        self:SetBackdropColor(c[1], c[2], c[3], c[4])
+        self:SetBackdropBorderColor(THEME.rowBorder[1], THEME.rowBorder[2], THEME.rowBorder[3], THEME.rowBorder[4])
+    end)
+end
+
+local function CreateFramedIconButton(parent, size, texture)
+    local btn = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    btn:SetSize(size, size)
+    ApplyBackdrop(btn, { 0.14, 0.10, 0.06, 0.95 }, THEME.border)
+    btn.icon = btn:CreateTexture(nil, "ARTWORK")
+    btn.icon:SetPoint("TOPLEFT", 2, -2)
+    btn.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+    btn.icon:SetTexture(texture)
+    btn.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    btn:SetHighlightTexture("Interface\\Buttons\\Button-Hilight-Square", "ADD")
+    return btn
+end
 
 local function CreateCharacterRow(index)
-    local row = CreateFrame("Frame", nil, AM.UI.MainFrame.scrollChild)
-    row:SetSize(710, 40)
-    row:SetPoint("TOPLEFT", 0, -(index - 1) * 40)
-    
-    -- Background for alternating colors
-    local bg = row:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    row.bg = bg
-    if index % 2 == 0 then
-        bg:SetColorTexture(1, 1, 1, 0.05)
-    else
-        bg:SetColorTexture(0, 0, 0, 0)
-    end
-    
-    -- Class Icon
-    row.classIcon = row:CreateTexture(nil, "ARTWORK")
-    row.classIcon:SetSize(18, 18)
-    row.classIcon:SetPoint("LEFT", 10, 0)
+    local row = CreateFrame("Frame", nil, AM.UI.MainFrame.scrollChild, "BackdropTemplate")
+    row:SetSize(876, 44)
+    row:SetPoint("TOPLEFT", 0, -(index - 1) * 46)
+    SetupModernRowEvents(row, index)
+
+    -- Framed Class Icon
+    row.classFrame = CreateFrame("Frame", nil, row, "BackdropTemplate")
+    row.classFrame:SetSize(26, 26)
+    row.classFrame:SetPoint("LEFT", 10, 0)
+    ApplyBackdrop(row.classFrame, { 0.05, 0.06, 0.09, 1 }, THEME.border)
+
+    row.classIcon = row.classFrame:CreateTexture(nil, "ARTWORK")
+    row.classIcon:SetPoint("TOPLEFT", 2, -2)
+    row.classIcon:SetPoint("BOTTOMRIGHT", -2, 2)
     row.classIcon:SetTexture("Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes")
-    
+
     -- Name & Level Text
     row.nameText = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    row.nameText:SetPoint("LEFT", row.classIcon, "RIGHT", 5, 0)
-    row.nameText:SetWidth(130)
+    row.nameText:SetPoint("TOPLEFT", row.classFrame, "TOPRIGHT", 8, -1)
+    row.nameText:SetWidth(160)
     row.nameText:SetJustifyH("LEFT")
-    
-    -- Rest XP Text
+    row.nameText:SetWordWrap(false)
+
+    -- Rest XP Mini Progress Bar + Text
+    row.restBarBg = row:CreateTexture(nil, "BACKGROUND")
+    row.restBarBg:SetSize(76, 5)
+    row.restBarBg:SetPoint("BOTTOMLEFT", row.classFrame, "BOTTOMRIGHT", 8, 2)
+    row.restBarBg:SetColorTexture(0.14, 0.16, 0.22, 0.9)
+
+    row.restBarFill = row:CreateTexture(nil, "ARTWORK")
+    row.restBarFill:SetSize(1, 5)
+    row.restBarFill:SetPoint("LEFT", row.restBarBg, "LEFT", 0, 0)
+    row.restBarFill:SetColorTexture(0.32, 0.52, 0.95, 0.95)
+
     row.restXPText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    row.restXPText:SetPoint("BOTTOMLEFT", row.nameText, "BOTTOMRIGHT", -130, -12)
-    row.restXPText:SetWidth(130)
+    row.restXPText:SetPoint("LEFT", row.restBarBg, "RIGHT", 6, 0)
     row.restXPText:SetJustifyH("LEFT")
-    row.restXPText:SetTextColor(0.5, 0.5, 1) -- Light blue for Rest XP
-    
+    row.restXPText:SetTextColor(0.62, 0.74, 0.98)
+
     -- Inventory (Bank/Bags) Button
-    row.bankBtn = CreateFrame("Button", nil, row)
-    row.bankBtn:SetSize(24, 24)
-    row.bankBtn:SetPoint("LEFT", 170, 0)
-    row.bankBtn:SetNormalTexture("Interface\\Icons\\INV_Box_01")
-    row.bankBtn:SetHighlightTexture("Interface\\Buttons\\Button-Hilight-Square", "ADD")
+    row.bankBtn = CreateFramedIconButton(row, 26, "Interface\\Icons\\INV_Box_01")
+    row.bankBtn:SetPoint("LEFT", 215, 0)
     row.bankBtn:SetScript("OnClick", function()
         if not AM.UI.AltInventoryWindow then
             AM.UI.AltInventoryWindow = AM:CreateInventoryWindow("AltManagerAltInventory", "Inventory", "combined", nil, true)
@@ -1018,20 +1290,22 @@ local function CreateCharacterRow(index)
         AM.UI.AltInventoryWindow:Show()
     end)
     row.bankBtn:SetScript("OnEnter", function(self)
+        self:SetBackdropBorderColor(THEME.accent[1], THEME.accent[2], THEME.accent[3], 1)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("View Combined Inventory (Bags & Bank)")
+        GameTooltip:AddLine("Combined Inventory (Bags & Bank)")
         GameTooltip:Show()
     end)
-    row.bankBtn:SetScript("OnLeave", function(self) GameTooltip:Hide() end)
-    
+    row.bankBtn:SetScript("OnLeave", function(self)
+        self:SetBackdropBorderColor(THEME.border[1], THEME.border[2], THEME.border[3], 1)
+        GameTooltip:Hide()
+    end)
+
     -- Mail Button
-    row.mailBtn = CreateFrame("Button", nil, row)
-    row.mailBtn:SetSize(24, 24)
-    row.mailBtn:SetPoint("LEFT", 200, 0)
-    row.mailBtn:SetNormalTexture("Interface\\Minimap\\Tracking\\Mailbox")
-    row.mailBtn:SetHighlightTexture("Interface\\Buttons\\Button-Hilight-Square", "ADD")
+    row.mailBtn = CreateFramedIconButton(row, 26, "Interface\\Minimap\\Tracking\\Mailbox")
+    row.mailBtn:SetPoint("LEFT", 247, 0)
     row.mailBtn:SetScript("OnClick", function() AM.UI:ShowItems(row.charName, "Mail") end)
     row.mailBtn:SetScript("OnEnter", function(self)
+        self:SetBackdropBorderColor(THEME.accent[1], THEME.accent[2], THEME.accent[3], 1)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         local ruleset = AM.DB:GetRuleset()
         local faction = AM.DB:GetFaction()
@@ -1047,25 +1321,29 @@ local function CreateCharacterRow(index)
         GameTooltip:AddLine("Click to view stored mail items", 0.7, 0.7, 0.7)
         GameTooltip:Show()
     end)
-    row.mailBtn:SetScript("OnLeave", function(self) GameTooltip:Hide() end)
-    
+    row.mailBtn:SetScript("OnLeave", function(self)
+        self:SetBackdropBorderColor(THEME.border[1], THEME.border[2], THEME.border[3], 1)
+        GameTooltip:Hide()
+    end)
+
     -- Glow for new/cached mail
     row.mailGlow = row.mailBtn:CreateTexture(nil, "OVERLAY")
     row.mailGlow:SetTexture("Interface\\Buttons\\CheckButtonHilight")
     row.mailGlow:SetBlendMode("ADD")
-    row.mailGlow:SetSize(36, 36)
+    row.mailGlow:SetSize(34, 34)
     row.mailGlow:SetPoint("CENTER", 0, 0)
-    row.mailGlow:SetVertexColor(1, 1, 0, 0.8) -- Yellow glow
+    row.mailGlow:SetVertexColor(1, 0.85, 0.1, 0.85)
     row.mailGlow:Hide()
-    
+
     -- Auctions Button
-    row.aucBtn = CreateFrame("Button", nil, row)
-    row.aucBtn:SetSize(24, 24)
-    row.aucBtn:SetPoint("LEFT", 230, 0)
-    row.aucBtn:SetNormalTexture("Interface\\Icons\\INV_Misc_Coin_02")
-    row.aucBtn:SetHighlightTexture("Interface\\Buttons\\Button-Hilight-Square", "ADD")
+    row.aucBtn = CreateFramedIconButton(row, 26, "Interface\\Icons\\INV_Misc_Coin_02")
+    row.aucBtn:SetPoint("LEFT", 279, 0)
+    row.aucCount = row.aucBtn:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    row.aucCount:SetPoint("BOTTOMRIGHT", -1, 1)
+    row.aucCount:SetTextColor(1, 0.9, 0.3)
     row.aucBtn:SetScript("OnClick", function() AM.UI:ShowAuctions(row.charName) end)
     row.aucBtn:SetScript("OnEnter", function(self)
+        self:SetBackdropBorderColor(THEME.accent[1], THEME.accent[2], THEME.accent[3], 1)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         local ruleset = AM.DB:GetRuleset()
         local faction = AM.DB:GetFaction()
@@ -1084,27 +1362,56 @@ local function CreateCharacterRow(index)
         end
         GameTooltip:Show()
     end)
+    row.aucBtn:SetScript("OnLeave", function(self)
+        self:SetBackdropBorderColor(THEME.border[1], THEME.border[2], THEME.border[3], 1)
+        GameTooltip:Hide()
+    end)
 
-    row.aucBtn:SetScript("OnLeave", function(self) GameTooltip:Hide() end)
-    
     -- Profession Container (Dynamic)
     row.profContainer = CreateFrame("Frame", nil, row)
-    row.profContainer:SetSize(300, 30)
-    row.profContainer:SetPoint("LEFT", 270, 0)
-    
-    -- Gold Text
-    row.goldText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    row.goldText:SetPoint("RIGHT", -10, 0)
-    row.goldText:SetWidth(150)
-    row.goldText:SetJustifyH("RIGHT")
+    row.profContainer:SetSize(380, 30)
+    row.profContainer:SetPoint("LEFT", 330, 0)
 
-    -- Ignore Button (hide alt)
-    row.ignoreBtn = CreateFrame("Button", nil, row)
-    row.ignoreBtn:SetSize(24, 24)
-    row.ignoreBtn:SetPoint("RIGHT", row.goldText, "LEFT", -5, 0)
-    row.ignoreBtn:SetNormalTexture("Interface\\Icons\\INV_Misc_QuestionMark")
-    row.ignoreBtn:SetHighlightTexture("Interface\\Buttons\\Button-Hilight-Square", "ADD")
+    -- Delete Button (vanilla red × icon)
+    row.deleteBtn = CreateFrame("Button", nil, row, "BackdropTemplate")
+    row.deleteBtn:SetSize(20, 20)
+    row.deleteBtn:SetPoint("RIGHT", -10, 0)
+    ApplyBackdrop(row.deleteBtn, THEME.redBtn, THEME.border)
+    row.deleteBtn.icon = row.deleteBtn:CreateTexture(nil, "ARTWORK")
+    row.deleteBtn.icon:SetSize(12, 12)
+    row.deleteBtn.icon:SetPoint("CENTER")
+    row.deleteBtn.icon:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady")
+    row.deleteBtn:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(THEME.redBtnHover[1], THEME.redBtnHover[2], THEME.redBtnHover[3], 1)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Delete Character (remove all data)")
+        GameTooltip:Show()
+    end)
+    row.deleteBtn:SetScript("OnLeave", function(self)
+        self:SetBackdropColor(THEME.redBtn[1], THEME.redBtn[2], THEME.redBtn[3], THEME.redBtn[4])
+        GameTooltip:Hide()
+    end)
+    row.deleteBtn:SetScript("OnClick", function(self)
+        local targetName = row.charName
+        if not targetName or targetName == "" then return end
+        local dialog = StaticPopup_Show("AM_DELETE_CHARACTER", targetName, nil, targetName)
+        if dialog then
+            dialog.data = targetName
+        end
+    end)
+
+    -- Ignore Button (clean Eye icon)
+    row.ignoreBtn = CreateFrame("Button", nil, row, "BackdropTemplate")
+    row.ignoreBtn:SetSize(20, 20)
+    row.ignoreBtn:SetPoint("RIGHT", row.deleteBtn, "LEFT", -4, 0)
+    ApplyBackdrop(row.ignoreBtn, { 0.24, 0.18, 0.12, 0.9 }, THEME.border)
+    row.ignoreBtn.icon = row.ignoreBtn:CreateTexture(nil, "ARTWORK")
+    row.ignoreBtn.icon:SetSize(14, 14)
+    row.ignoreBtn.icon:SetPoint("CENTER")
+    row.ignoreBtn.icon:SetTexture("Interface\\Icons\\Spell_Holy_MindVision")
+    row.ignoreBtn.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     row.ignoreBtn:SetScript("OnEnter", function(self)
+        self:SetBackdropColor(0.36, 0.27, 0.17, 0.95)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         local ruleset = AM.DB:GetRuleset()
         local faction = AM.DB:GetFaction()
@@ -1116,7 +1423,10 @@ local function CreateCharacterRow(index)
         end
         GameTooltip:Show()
     end)
-    row.ignoreBtn:SetScript("OnLeave", function(self) GameTooltip:Hide() end)
+    row.ignoreBtn:SetScript("OnLeave", function(self)
+        self:SetBackdropColor(0.24, 0.18, 0.12, 0.9)
+        GameTooltip:Hide()
+    end)
     row.ignoreBtn:SetScript("OnClick", function(self)
         local ruleset = AM.DB:GetRuleset()
         local faction = AM.DB:GetFaction()
@@ -1127,27 +1437,49 @@ local function CreateCharacterRow(index)
         AM.UI:RefreshData()
     end)
 
-    -- Delete Button (remove from DB)
-    row.deleteBtn = CreateFrame("Button", nil, row)
-    row.deleteBtn:SetSize(24, 24)
-    row.deleteBtn:SetPoint("RIGHT", row.ignoreBtn, "LEFT", -5, 0)
-    row.deleteBtn:SetNormalTexture("Interface\\Icons\\INV_Misc_Horn_01")
-    row.deleteBtn:SetHighlightTexture("Interface\\Buttons\\Button-Hilight-Square", "ADD")
-    row.deleteBtn:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine("Delete Character (remove all data)")
-        GameTooltip:Show()
-    end)
-    row.deleteBtn:SetScript("OnLeave", function(self) GameTooltip:Hide() end)
-    row.deleteBtn:SetScript("OnClick", function(self)
-        local targetName = row.charName
-        if not targetName or targetName == "" then return end
-        local dialog = StaticPopup_Show("AM_DELETE_CHARACTER", targetName, nil, targetName)
-        if dialog then
-            dialog.data = targetName
-        end
-    end)
-    
+    -- Gold Text
+    row.goldText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    row.goldText:SetPoint("RIGHT", row.ignoreBtn, "LEFT", -10, 0)
+    row.goldText:SetWidth(120)
+    row.goldText:SetJustifyH("RIGHT")
+
+    return row
+end
+
+local function CreateCooldownRow(index)
+    local row = CreateFrame("Frame", nil, AM.UI.MainFrame.scrollChild, "BackdropTemplate")
+    row:SetSize(876, 48)
+    row:SetPoint("TOPLEFT", 0, -(index - 1) * 50)
+    SetupModernRowEvents(row, index)
+
+    row.classFrame = CreateFrame("Frame", nil, row, "BackdropTemplate")
+    row.classFrame:SetSize(26, 26)
+    row.classFrame:SetPoint("LEFT", 10, 0)
+    ApplyBackdrop(row.classFrame, { 0.05, 0.06, 0.09, 1 }, THEME.border)
+
+    row.classIcon = row.classFrame:CreateTexture(nil, "ARTWORK")
+    row.classIcon:SetPoint("TOPLEFT", 2, -2)
+    row.classIcon:SetPoint("BOTTOMRIGHT", -2, 2)
+    row.classIcon:SetTexture("Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes")
+
+    row.nameText = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    row.nameText:SetPoint("LEFT", row.classFrame, "RIGHT", 8, 0)
+    row.nameText:SetWidth(160)
+    row.nameText:SetJustifyH("LEFT")
+    row.nameText:SetWordWrap(false)
+
+    row.cdContainer = CreateFrame("Frame", nil, row)
+    row.cdContainer:SetPoint("LEFT", 215, 0)
+    row.cdContainer:SetPoint("RIGHT", -10, 0)
+    row.cdContainer:SetHeight(40)
+
+    row.emptyText = row.cdContainer:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    row.emptyText:SetPoint("LEFT", 0, 0)
+    row.emptyText:SetText("No tracked cooldowns")
+    row.emptyText:SetTextColor(THEME.muted[1], THEME.muted[2], THEME.muted[3])
+    row.emptyText:Hide()
+
+    row.cdBadges = {}
     return row
 end
 
@@ -1221,6 +1553,9 @@ function AM.UI:RefreshData()
     for _, row in ipairs(rows) do
         row:Hide()
     end
+    for _, row in ipairs(cdRows) do
+        row:Hide()
+    end
     
     local charNames = {}
     for charName in pairs(chars) do
@@ -1237,258 +1572,350 @@ function AM.UI:RefreshData()
     
     local index = 1
     local totalGold = 0
+    local isCooldownsTab = (AM.UI.activeTab == "COOLDOWNS")
+    local now = time()
     
     for _, charName in ipairs(charNames) do
         local charData = chars[charName]
         local isCurrentPlayer = (charName == myName)
         local isIgnored = charData.isIgnored and not isCurrentPlayer
-        
+        local money = charData.money or 0
+
+        if not isIgnored then
+            totalGold = totalGold + money
+        end
+
         if not isIgnored or AM.UI.showIgnored then
-            local row = rows[index]
-            if not row then
-                row = CreateCharacterRow(index)
-                table.insert(rows, row)
-            end
-            
-            row.charName = charName
-            row:SetPoint("TOPLEFT", 0, -(index - 1) * 40)
-            
-            if row.bg then
-                if index % 2 == 0 then
-                    row.bg:SetColorTexture(1, 1, 1, 0.05)
-                else
-                    row.bg:SetColorTexture(0, 0, 0, 0)
-                end
-            end
-            
-            if isIgnored then
-                row:SetAlpha(0.5)
-            else
-                row:SetAlpha(1.0)
-            end
-            
-            -- Hide ignore and delete buttons for current character
-            if isCurrentPlayer then
-                row.deleteBtn:Hide()
-                row.ignoreBtn:Hide()
-            else
-                row.deleteBtn:Show()
-                row.ignoreBtn:Show()
-            end
-            
-            -- Apply Class Color & Icon
             local classColor = charData.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[charData.class]
             local ignoredSuffix = isIgnored and " |cffff5555[Ignored]|r" or ""
+            local formattedName
             if classColor then
-                row.nameText:SetText(string.format("|cff%02x%02x%02x%s|r (Lvl %d)%s", classColor.r*255, classColor.g*255, classColor.b*255, charName, charData.level or 0, ignoredSuffix))
+                formattedName = string.format("|cff%02x%02x%02x%s|r |cff8c92a4(Lv %d)|r%s", classColor.r*255, classColor.g*255, classColor.b*255, charName, charData.level or 0, ignoredSuffix)
             else
-                row.nameText:SetText(string.format("%s (Lvl %d)%s", charName, charData.level or 0, ignoredSuffix))
+                formattedName = string.format("%s |cff8c92a4(Lv %d)|r%s", charName, charData.level or 0, ignoredSuffix)
             end
-            
-            if charData.class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[charData.class] then
-                row.classIcon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[charData.class]))
-                row.classIcon:Show()
-            else
-                row.classIcon:Hide()
-            end
-            
-            -- Add Rest XP rendering
-            local restXP = AM.DB:GetRealtimeRestXP(charName)
-            if restXP > 0 then
-                local maxXP = charData.maxXP or 1
-                if maxXP < 1 then maxXP = 1 end
-                local bars = (restXP / maxXP) * 20
-                row.restXPText:SetText(string.format("Rest: %.1f Bars", bars))
-            else
-                row.restXPText:SetText("")
-            end
-            
-            -- Check if professions exist and spawn icons dynamically
-            if not row.profButtons then row.profButtons = {} end
-            for _, pb in ipairs(row.profButtons) do pb:Hide() end
-            
-            local currentX = 0
-            if charData.professions and #charData.professions > 0 then
-                -- Cleanup bugged blank professions that were mistakenly saved
-                for i = #charData.professions, 1, -1 do
-                    local p = charData.professions[i]
-                    if not p.name or p.name == "" then
-                        table.remove(charData.professions, i)
+
+            if isCooldownsTab then
+                local row = cdRows[index]
+                if not row then
+                    row = CreateCooldownRow(index)
+                    table.insert(cdRows, row)
+                end
+
+                row.charName = charName
+                row:SetPoint("TOPLEFT", 0, -(index - 1) * 50)
+                row.baseColor = (index % 2 == 0) and THEME.rowEven or THEME.rowOdd
+                row:SetBackdropColor(row.baseColor[1], row.baseColor[2], row.baseColor[3], row.baseColor[4])
+                row:SetAlpha(isIgnored and 0.5 or 1.0)
+                row.nameText:SetText(formattedName)
+
+                if charData.class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[charData.class] then
+                    row.classIcon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[charData.class]))
+                    row.classIcon:Show()
+                else
+                    row.classIcon:Hide()
+                end
+
+                for _, badge in ipairs(row.cdBadges) do
+                    badge:Hide()
+                end
+
+                local cds = AM.DB:GetCharacterCooldowns(charName)
+                if #cds == 0 then
+                    row.emptyText:Show()
+                else
+                    row.emptyText:Hide()
+                    local curX = 0
+                    local badgeWidth = 102
+                    local badgeGap = 6
+                    for i, cd in ipairs(cds) do
+                        local badge = row.cdBadges[i]
+                        if not badge then
+                            badge = CreateFrame("Frame", nil, row.cdContainer, "BackdropTemplate")
+                            badge:SetSize(badgeWidth, 34)
+                            ApplyBackdrop(badge, { 0.15, 0.11, 0.07, 0.92 }, THEME.border)
+
+                            badge.iconFrame = CreateFrame("Frame", nil, badge, "BackdropTemplate")
+                            badge.iconFrame:SetSize(24, 24)
+                            badge.iconFrame:SetPoint("LEFT", 5, 0)
+                            ApplyBackdrop(badge.iconFrame, { 0, 0, 0, 1 }, THEME.border)
+
+                            badge.icon = badge.iconFrame:CreateTexture(nil, "ARTWORK")
+                            badge.icon:SetPoint("TOPLEFT", 2, -2)
+                            badge.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+                            badge.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+
+                            badge.titleText = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                            badge.titleText:SetPoint("TOPLEFT", badge.iconFrame, "TOPRIGHT", 6, -1)
+                            badge.titleText:SetPoint("RIGHT", -4, 0)
+                            badge.titleText:SetJustifyH("LEFT")
+                            badge.titleText:SetWordWrap(false)
+
+                            badge.timerText = badge:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                            badge.timerText:SetPoint("BOTTOMLEFT", badge.iconFrame, "BOTTOMRIGHT", 6, 1)
+                            badge.timerText:SetPoint("RIGHT", -4, 0)
+                            badge.timerText:SetJustifyH("LEFT")
+                            badge.timerText:SetWordWrap(false)
+
+                            badge:EnableMouse(true)
+                            badge:SetScript("OnEnter", function(self)
+                                local d = self.cdData
+                                if not d then return end
+                                self:SetBackdropBorderColor(THEME.accent[1], THEME.accent[2], THEME.accent[3], 1)
+                                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                                GameTooltip:AddLine(d.name or "Cooldown", 1, 1, 1)
+                                if d.source then
+                                    GameTooltip:AddLine(d.source, 0.45, 0.72, 1.0)
+                                end
+                                GameTooltip:AddLine(" ")
+                                local rem = (d.expiresAt or 0) - time()
+                                if rem > 0 then
+                                    GameTooltip:AddDoubleLine("Remaining:", FormatCooldownRemaining(rem), 0.75, 0.78, 0.85, THEME.onCd[1], THEME.onCd[2], THEME.onCd[3])
+                                    GameTooltip:AddDoubleLine("Available:", FormatAvailableAt(d.expiresAt), 0.75, 0.78, 0.85, 1, 1, 1)
+                                else
+                                    GameTooltip:AddDoubleLine("Status:", "Ready now!", 0.75, 0.78, 0.85, THEME.ready[1], THEME.ready[2], THEME.ready[3])
+                                end
+                                GameTooltip:Show()
+                            end)
+                            badge:SetScript("OnLeave", function(self)
+                                local c = self.statusBorder or THEME.border
+                                self:SetBackdropBorderColor(c[1], c[2], c[3], c[4] or 1)
+                                GameTooltip:Hide()
+                            end)
+
+                            row.cdBadges[i] = badge
+                        end
+
+                        badge.cdData = cd
+                        badge.icon:SetTexture(cd.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+
+                        local shortName = cd.name or "Cooldown"
+                        shortName = string.gsub(shortName, "^Transmute:%s*", "")
+                        badge.titleText:SetText(shortName)
+
+                        local rem = (cd.expiresAt or 0) - now
+                        if rem > 0 then
+                            badge.statusBorder = { THEME.onCd[1], THEME.onCd[2], THEME.onCd[3], 0.65 }
+                            badge:SetBackdropBorderColor(THEME.onCd[1], THEME.onCd[2], THEME.onCd[3], 0.65)
+                            badge.iconFrame:SetBackdropBorderColor(THEME.onCd[1], THEME.onCd[2], THEME.onCd[3], 0.9)
+                            badge.icon:SetDesaturated(true)
+                            badge.icon:SetVertexColor(0.8, 0.8, 0.8)
+                            badge.timerText:SetText(FormatCooldownRemaining(rem))
+                            badge.timerText:SetTextColor(THEME.onCd[1], THEME.onCd[2], THEME.onCd[3])
+                        else
+                            badge.statusBorder = { THEME.ready[1], THEME.ready[2], THEME.ready[3], 0.55 }
+                            badge:SetBackdropBorderColor(THEME.ready[1], THEME.ready[2], THEME.ready[3], 0.55)
+                            badge.iconFrame:SetBackdropBorderColor(THEME.ready[1], THEME.ready[2], THEME.ready[3], 0.9)
+                            badge.icon:SetDesaturated(false)
+                            badge.icon:SetVertexColor(1, 1, 1)
+                            badge.timerText:SetText("Ready")
+                            badge.timerText:SetTextColor(THEME.ready[1], THEME.ready[2], THEME.ready[3])
+                        end
+
+                        badge:ClearAllPoints()
+                        badge:SetPoint("LEFT", row.cdContainer, "LEFT", curX, 0)
+                        curX = curX + badgeWidth + badgeGap
+                        if curX <= 665 then
+                            badge:Show()
+                        else
+                            badge:Hide()
+                        end
                     end
                 end
-                
-                for i, prof in ipairs(charData.professions) do
-                    local pBtn = row.profButtons[i]
-                    if not pBtn then
-                        pBtn = CreateFrame("Button", nil, row.profContainer)
-                        pBtn:SetSize(20, 20)
-                        
-                        pBtn.icon = pBtn:CreateTexture(nil, "BORDER")
-                        pBtn.icon:SetAllPoints()
-                        
-                        pBtn.cdDot = pBtn:CreateTexture(nil, "OVERLAY")
-                        pBtn.cdDot:SetSize(8, 8)
-                        pBtn.cdDot:SetPoint("TOPRIGHT", 2, 2)
-                        pBtn.cdDot:SetTexture("Interface\\FriendsFrame\\StatusIcon-Online")
-                        pBtn.cdDot:Hide()
-                        
-                        pBtn.rankText = pBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-                        pBtn.rankText:SetPoint("LEFT", pBtn, "RIGHT", 3, 0)
-                        pBtn.rankText:SetTextColor(0.8, 0.8, 0.8)
-                        
-                        pBtn:SetHighlightTexture("Interface\\Buttons\\Button-Hilight-Square", "ADD")
-                        
-                        pBtn:SetScript("OnEnter", function(self)
-                            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                            GameTooltip:AddLine(self.profName, 1, 1, 1)
-                            GameTooltip:AddLine("Level: " .. self.profRank .. " / " .. self.profMax, 1, 0.82, 0)
-                            if self.profCooldowns and next(self.profCooldowns) then
-                                GameTooltip:AddLine(" ")
-                                GameTooltip:AddLine("Tracked Cooldowns:", 0.2, 0.8, 0.8)
-                                local now = time()
-                                for _, cd in pairs(self.profCooldowns) do
-                                    local rem = (cd.expiresAt or 0) - now
-                                    if rem > 0 then
-                                        local hrs = math.floor(rem / 3600)
-                                        local mins = math.floor((rem % 3600) / 60)
-                                        GameTooltip:AddDoubleLine(cd.name or "Cooldown", string.format("%dh %dm", hrs, mins), 1, 1, 1, 1, 0.5, 0)
-                                    else
-                                        GameTooltip:AddDoubleLine(cd.name or "Cooldown", "Ready!", 1, 1, 1, 0, 1, 0)
+
+                row:Show()
+                index = index + 1
+            else
+                local row = rows[index]
+                if not row then
+                    row = CreateCharacterRow(index)
+                    table.insert(rows, row)
+                end
+
+                row.charName = charName
+                row:SetPoint("TOPLEFT", 0, -(index - 1) * 46)
+                row.baseColor = (index % 2 == 0) and THEME.rowEven or THEME.rowOdd
+                row:SetBackdropColor(row.baseColor[1], row.baseColor[2], row.baseColor[3], row.baseColor[4])
+                row:SetAlpha(isIgnored and 0.5 or 1.0)
+
+                if isCurrentPlayer then
+                    row.deleteBtn:Hide()
+                    row.ignoreBtn:Hide()
+                else
+                    row.deleteBtn:Show()
+                    row.ignoreBtn:Show()
+                end
+
+                row.nameText:SetText(formattedName)
+
+                if charData.class and CLASS_ICON_TCOORDS and CLASS_ICON_TCOORDS[charData.class] then
+                    row.classIcon:SetTexCoord(unpack(CLASS_ICON_TCOORDS[charData.class]))
+                    row.classIcon:Show()
+                else
+                    row.classIcon:Hide()
+                end
+
+                local restXP = AM.DB:GetRealtimeRestXP(charName)
+                if restXP > 0 then
+                    local maxXP = charData.maxXP or 1
+                    if maxXP < 1 then maxXP = 1 end
+                    local pct = math.min(1, restXP / maxXP)
+                    local bars = pct * 20
+                    row.restBarBg:Show()
+                    row.restBarFill:SetWidth(math.max(2, math.floor(76 * pct)))
+                    row.restBarFill:Show()
+                    row.restXPText:SetText(string.format("%.1f Bars", bars))
+                else
+                    row.restBarBg:Hide()
+                    row.restBarFill:Hide()
+                    row.restXPText:SetText("")
+                end
+
+                if not row.profButtons then row.profButtons = {} end
+                for _, pb in ipairs(row.profButtons) do pb:Hide() end
+
+                local currentX = 0
+                if charData.professions and #charData.professions > 0 then
+                    for i = #charData.professions, 1, -1 do
+                        local p = charData.professions[i]
+                        if not p.name or p.name == "" then
+                            table.remove(charData.professions, i)
+                        end
+                    end
+
+                    for i, prof in ipairs(charData.professions) do
+                        local pBtn = row.profButtons[i]
+                        if not pBtn then
+                            pBtn = CreateFramedIconButton(row.profContainer, 22, "Interface\\Icons\\INV_Misc_QuestionMark")
+
+                            pBtn.cdDot = pBtn:CreateTexture(nil, "OVERLAY")
+                            pBtn.cdDot:SetSize(8, 8)
+                            pBtn.cdDot:SetPoint("TOPRIGHT", 2, 2)
+                            pBtn.cdDot:SetTexture("Interface\\FriendsFrame\\StatusIcon-Online")
+                            pBtn.cdDot:Hide()
+
+                            pBtn.rankText = pBtn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                            pBtn.rankText:SetPoint("LEFT", pBtn, "RIGHT", 4, 0)
+                            pBtn.rankText:SetTextColor(0.80, 0.84, 0.90)
+
+                            pBtn:SetScript("OnEnter", function(self)
+                                self:SetBackdropBorderColor(THEME.accent[1], THEME.accent[2], THEME.accent[3], 1)
+                                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                                GameTooltip:AddLine(self.profName, 1, 1, 1)
+                                GameTooltip:AddLine("Level: " .. self.profRank .. " / " .. self.profMax, 1, 0.82, 0)
+                                if self.profCooldowns and next(self.profCooldowns) then
+                                    GameTooltip:AddLine(" ")
+                                    GameTooltip:AddLine("Tracked Cooldowns:", 0.2, 0.8, 0.8)
+                                    local tNow = time()
+                                    for _, cd in pairs(self.profCooldowns) do
+                                        local rem = (cd.expiresAt or 0) - tNow
+                                        if rem > 0 then
+                                            GameTooltip:AddDoubleLine(cd.name or "Cooldown", FormatCooldownRemaining(rem), 1, 1, 1, 1, 0.5, 0)
+                                        else
+                                            GameTooltip:AddDoubleLine(cd.name or "Cooldown", "Ready!", 1, 1, 1, 0, 1, 0)
+                                        end
+                                    end
+                                end
+                                GameTooltip:AddLine("<Click to view recipes>", 0, 1, 0)
+                                GameTooltip:Show()
+                            end)
+                            pBtn:SetScript("OnLeave", function(self)
+                                self:SetBackdropBorderColor(THEME.border[1], THEME.border[2], THEME.border[3], 1)
+                                GameTooltip:Hide()
+                            end)
+
+                            row.profButtons[i] = pBtn
+                        end
+
+                        pBtn.profName = prof.name
+                        pBtn.profRank = prof.rank
+                        pBtn.profMax = prof.maxRank
+                        pBtn.profCooldowns = prof.cooldowns
+
+                        if pBtn.cdDot then
+                            local hasTracked = false
+                            local anyReady = false
+                            if prof.cooldowns then
+                                for _, cd in pairs(prof.cooldowns) do
+                                    hasTracked = true
+                                    if (cd.expiresAt or 0) <= now then
+                                        anyReady = true
                                     end
                                 end
                             end
-                            GameTooltip:AddLine("<Click to view recipes>", 0, 1, 0)
-                            GameTooltip:Show()
-                        end)
-                        pBtn:SetScript("OnLeave", function(self) GameTooltip:Hide() end)
-                        
-                        row.profButtons[i] = pBtn
-                    end
-                    
-                    pBtn.profName = prof.name
-                    pBtn.profRank = prof.rank
-                    pBtn.profMax = prof.maxRank
-                    pBtn.profCooldowns = prof.cooldowns
-                    
-                    if pBtn.cdDot then
-                        local hasTracked = false
-                        local anyReady = false
-                        if prof.cooldowns then
-                            local now = time()
-                            for _, cd in pairs(prof.cooldowns) do
-                                hasTracked = true
-                                if (cd.expiresAt or 0) <= now then
-                                    anyReady = true
+                            if hasTracked then
+                                if anyReady then
+                                    pBtn.cdDot:SetTexture("Interface\\FriendsFrame\\StatusIcon-Online")
+                                else
+                                    pBtn.cdDot:SetTexture("Interface\\FriendsFrame\\StatusIcon-Away")
                                 end
-                            end
-                        end
-                        if hasTracked then
-                            if anyReady then
-                                pBtn.cdDot:SetTexture("Interface\\FriendsFrame\\StatusIcon-Online")
+                                pBtn.cdDot:Show()
                             else
-                                pBtn.cdDot:SetTexture("Interface\\FriendsFrame\\StatusIcon-Away")
+                                pBtn.cdDot:Hide()
                             end
-                            pBtn.cdDot:Show()
-                        else
-                            pBtn.cdDot:Hide()
                         end
-                    end
-                    
-                    pBtn:SetScript("OnClick", function(self)
-                        AM.UI:ShowRecipes(row.charName, self.profName)
-                    end)
-                    
-                    pBtn.icon:SetTexture(prof.texture or "Interface\\Icons\\INV_Misc_QuestionMark")
-                    pBtn.rankText:SetText(prof.rank)
-                    
-                    pBtn:SetPoint("LEFT", row.profContainer, "LEFT", currentX, 0)
-                    currentX = currentX + 20 + pBtn.rankText:GetStringWidth() + 10
-                    
-                    pBtn:Show()
-                end
 
-            end
-            
-            -- Check if auctions exist to show the button
-            if charData.auctions and #charData.auctions > 0 then
-                row.aucBtn:Show()
-            else
-                row.aucBtn:Hide()
-            end
-            
-            -- Check if mail exists to show the button, and if unread mail exists for the yellow glow
-            local hasMail = false
-            local hasNewMail = false
-            
-            if charData.hasNewMail then
-                hasNewMail = true
-            end
-            
-            if charData.mail then
-                for k, v in pairs(charData.mail) do
-                    if v > 0 then
-                        hasMail = true
-                        break
+                        pBtn:SetScript("OnClick", function(self)
+                            AM.UI:ShowRecipes(row.charName, self.profName)
+                        end)
+
+                        pBtn.icon:SetTexture(prof.texture or "Interface\\Icons\\INV_Misc_QuestionMark")
+                        pBtn.rankText:SetText(prof.rank)
+
+                        pBtn:SetPoint("LEFT", row.profContainer, "LEFT", currentX, 0)
+                        currentX = currentX + 22 + pBtn.rankText:GetStringWidth() + 12
+
+                        pBtn:Show()
                     end
                 end
-            end
-            
-            if charData.mailCount and charData.mailCount > 0 then
-                hasMail = true
-            end
-            if charData.mailMoney and charData.mailMoney > 0 then
-                hasMail = true
-            end
 
-            
-            -- Check for expired auctions
-            if charData.auctions then
-                for _, auc in ipairs(charData.auctions) do
-                    if auc.expires and time() >= (auc.expires + 3600) then
-                        local deliveryTime = auc.expires + 3600
-                        if not charData.lastMailCheck or charData.lastMailCheck < deliveryTime then
+                local aucCount = (charData.auctions) and #charData.auctions or 0
+                if aucCount > 0 then
+                    row.aucCount:SetText(aucCount)
+                    row.aucBtn:Show()
+                else
+                    row.aucBtn:Hide()
+                end
+
+                local hasMail = false
+                local hasNewMail = false
+                if charData.hasNewMail then hasNewMail = true end
+                if charData.mail then
+                    for _, v in pairs(charData.mail) do
+                        if v > 0 then
                             hasMail = true
-                            hasNewMail = true
                             break
                         end
                     end
                 end
+                if charData.mailCount and charData.mailCount > 0 then hasMail = true end
+                if charData.mailMoney and charData.mailMoney > 0 then hasMail = true end
+                if charData.auctions then
+                    for _, auc in ipairs(charData.auctions) do
+                        if auc.expires and now >= (auc.expires + 3600) then
+                            local deliveryTime = auc.expires + 3600
+                            if not charData.lastMailCheck or charData.lastMailCheck < deliveryTime then
+                                hasMail = true
+                                hasNewMail = true
+                                break
+                            end
+                        end
+                    end
+                end
+                if hasNewMail then hasMail = true end
+
+                row.mailBtn:SetShown(hasMail)
+                row.mailGlow:SetShown(hasNewMail)
+                row.goldText:SetText(FormatGold(money))
+
+                row:Show()
+                index = index + 1
             end
-            
-            if hasNewMail then
-                hasMail = true
-            end
-            
-            if hasMail then
-                row.mailBtn:Show()
-            else
-                row.mailBtn:Hide()
-            end
-            
-            if hasNewMail then
-                row.mailGlow:Show()
-            else
-                row.mailGlow:Hide()
-            end
-            
-            -- Set Gold & Calculate Total Wealth (excluded if ignored)
-            local money = charData.money or 0
-            row.goldText:SetText(FormatGold(money))
-            if not isIgnored then
-                totalGold = totalGold + money
-            end
-            
-            row:Show()
-            index = index + 1
         end
     end
     
-    -- Hide remaining unused rows
-    for i = index, #rows do
-        rows[i]:Hide()
-    end
-    
-    -- Update Total Wealth Footer
+    local pitch = isCooldownsTab and 50 or 46
+    AM.UI.MainFrame.scrollChild:SetHeight(math.max(1, (index - 1) * pitch))
     AM.UI.MainFrame.totalGoldValue:SetText(FormatGold(totalGold))
 end
 

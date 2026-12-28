@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.8] - 2026-12-28
+
+### Added
+- **Cooldowns Tab View**:
+  - Added a `Characters` / `Cooldowns` tab bar to `AltManagerMainFrame`.
+  - Displays profession recipe cooldowns (`Transmute: Arcanite`, `Transmute: Legionite`, `Mooncloth`, `Refined Deeprock Salt`, etc.), item-based profession cooldowns (`Salt Shaker`), and legacy talents/spells (`Dedicated Study`) per character.
+  - Strictly gates each cooldown icon so it only appears when the character has both the required profession/skill and the learned recipe, item, or talent.
+  - Shows `"Ready"` or remaining cooldown duration on each badge, plus a hover tooltip with exact local availability date and time (`Available: <Day> <MM/DD> at <HH:MM>`).
+- **Modern Vanilla-Styled UI Redesign**:
+  - Replaced `BasicFrameTemplateWithInset` on `AltManagerMainFrame` and `AltManagerItemViewer` with a clean flat `BackdropTemplate` layout styled in a warm Vanilla WoW palette (brown header/tab/footer bars, warm beige/tan row backgrounds, crimson red action/close buttons, and gold accents).
+  - Widened the main window (`920px`) to prevent profession rank overlaps on characters with all professions, and added column headers, hover-highlighted character cards, a Rest XP progress bar, framed icon buttons, auction count badges, and clean Ignore/Delete buttons.
+
 ## [1.0.7] - 2026-11-18
 
 ### Added

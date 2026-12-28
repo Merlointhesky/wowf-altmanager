@@ -501,6 +501,7 @@ function AM.DB:GetCurrentCharacterDB()
             mailCount = 0,
             lastMailCheck = 0,
             professions = {},
+            extraCooldowns = {},
             auctions = {},
             restXP = 0,
             maxXP = 1,
@@ -1171,6 +1172,7 @@ AM.Events["PLAYER_ENTERING_WORLD"] = function(self)
         C_Timer.After(1.5, function()
             AM.DB.loginSettled = true
             AM.DB:UpdateBags()
+            AM.DB:UpdateExtraCooldowns()
         end)
     else
         AM.DB.loginSettled = true
@@ -1179,6 +1181,7 @@ AM.Events["PLAYER_ENTERING_WORLD"] = function(self)
     AM.DB:RequestUpdateBags()
     AM.DB:UpdateProfessions()
     AM.DB:UpdateRecipes()
+    AM.DB:UpdateExtraCooldowns()
     if HasNewMail then
         local charDB = AM.DB:GetCurrentCharacterDB()
         charDB.hasNewMail = (HasNewMail() and true) or false
@@ -1343,6 +1346,7 @@ function AM.DB:UpdateRecipes()
                     or string.find(lowerRecipeName, "^transmute:")
                     or string.find(lowerRecipeName, "mooncloth")
                     or string.find(lowerRecipeName, "cured rugged hide")
+                    or string.find(lowerRecipeName, "refined deeprock salt")
                     or string.find(lowerRecipeName, "refined deepsea salt")
                 
                 if (cooldown and cooldown > 0) or isKnownCooldownCraft or oldCooldowns[recipeID] then
@@ -1371,6 +1375,300 @@ end
 
 AM.Events["SKILL_LINES_CHANGED"] = function(self)
     AM.DB:UpdateProfessions()
+    AM.DB:UpdateExtraCooldowns()
+end
+
+AM.DB.TRACKED_COOLDOWN_ITEMS = {
+    {
+        key = "item_15846",
+        itemID = 15846,
+        name = "Salt Shaker",
+        source = "Leatherworking",
+        requiredProfession = "Leatherworking",
+        requiredRank = 250,
+        fallbackIcon = "Interface\\Icons\\INV_Misc_ArmorKit_17",
+    },
+}
+
+AM.DB.TRACKED_COOLDOWN_SPELLS = {
+    {
+        key = "spell_dedicated_study",
+        name = "Dedicated Study",
+        source = "Legacy Talent",
+        fallbackIcon = "Interface\\Icons\\INV_Misc_Book_09",
+    },
+}
+
+function AM.DB:CharacterHasProfession(charData, profName, minRank)
+    if not charData or not charData.professions or not profName then return false end
+    local target = profName:lower()
+    for _, p in ipairs(charData.professions) do
+        if p.name and p.name:lower() == target then
+            if not minRank or (p.rank or 0) >= minRank then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+function AM.DB:CharacterOwnsItem(charData, itemID, isCurrentPlayer)
+    if not itemID then return false end
+    if isCurrentPlayer then
+        if C_Item and C_Item.GetItemCount then
+            if (C_Item.GetItemCount(itemID, true) or 0) > 0 then
+                return true
+            end
+        elseif GetItemCount then
+            if (GetItemCount(itemID, true) or 0) > 0 then
+                return true
+            end
+        end
+    end
+    if not charData then return false end
+    for _, key in ipairs({"bags", "bank", "profession", "bankProfession"}) do
+        local tbl = charData[key]
+        if tbl and tbl[itemID] and tbl[itemID] > 0 then
+            return true
+        end
+    end
+    return false
+end
+
+function AM.DB:FindSpellInSpellbook(targetName)
+    if not targetName or targetName == "" then return nil end
+    local lowerTarget = targetName:lower()
+
+    if C_SpellBook and C_SpellBook.GetNumSpellBookSkillLines and C_SpellBook.GetSpellBookSkillLineInfo and C_SpellBook.GetSpellBookItemInfo then
+        local numLines = C_SpellBook.GetNumSpellBookSkillLines() or 0
+        local playerBank = Enum and Enum.SpellBookSpellBank and Enum.SpellBookSpellBank.Player or 0
+        for line = 1, numLines do
+            local lineInfo = C_SpellBook.GetSpellBookSkillLineInfo(line)
+            if lineInfo and lineInfo.numSpellBookItems and lineInfo.numSpellBookItems > 0 then
+                local offset = lineInfo.itemIndexOffset or 0
+                for slot = offset + 1, offset + lineInfo.numSpellBookItems do
+                    local itemInfo = C_SpellBook.GetSpellBookItemInfo(slot, playerBank)
+                    if itemInfo and itemInfo.name and itemInfo.name:lower() == lowerTarget then
+                        return itemInfo.spellID or itemInfo.actionID, itemInfo.name, itemInfo.iconID
+                    end
+                end
+            end
+        end
+    elseif GetNumSpellTabs and GetSpellTabInfo and GetSpellBookItemName then
+        local numTabs = GetNumSpellTabs() or 0
+        for t = 1, numTabs do
+            local _, _, offset, numSlots = GetSpellTabInfo(t)
+            for slot = (offset or 0) + 1, (offset or 0) + (numSlots or 0) do
+                local sName = GetSpellBookItemName(slot, BOOKTYPE_SPELL or "spell")
+                if sName and sName:lower() == lowerTarget then
+                    local _, spellID = GetSpellBookItemInfo(slot, BOOKTYPE_SPELL or "spell")
+                    local icon = GetSpellTexture and GetSpellTexture(slot, BOOKTYPE_SPELL or "spell")
+                    return spellID, sName, icon
+                end
+            end
+        end
+    end
+
+    if C_Spell and C_Spell.GetSpellInfo then
+        local sInfo = C_Spell.GetSpellInfo(targetName)
+        if sInfo and sInfo.spellID then
+            local known = (IsSpellKnownOrOverridesKnown and IsSpellKnownOrOverridesKnown(sInfo.spellID))
+                or (IsSpellKnown and IsSpellKnown(sInfo.spellID))
+            if known then
+                return sInfo.spellID, sInfo.name, sInfo.iconID
+            end
+        end
+    end
+    return nil
+end
+
+function AM.DB:GetSpellCooldownSeconds(spellID, spellName)
+    local startTime, duration = 0, 0
+    local query = spellID or spellName
+    if not query then return 0 end
+
+    if C_Spell and C_Spell.GetSpellCooldown then
+        local cdInfo = C_Spell.GetSpellCooldown(query)
+        if cdInfo then
+            startTime = cdInfo.startTime or 0
+            duration = cdInfo.duration or 0
+        end
+    elseif GetSpellCooldown then
+        startTime, duration = GetSpellCooldown(query)
+        startTime = startTime or 0
+        duration = duration or 0
+    end
+
+    if startTime > 0 and duration > 1.5 then
+        local rem = (startTime + duration) - GetTime()
+        if rem > 0 then return rem end
+    end
+    return 0
+end
+
+function AM.DB:GetItemCooldownSeconds(itemID)
+    if not itemID then return 0 end
+    local startTime, duration = 0, 0
+    if C_Container and C_Container.GetItemCooldown then
+        startTime, duration = C_Container.GetItemCooldown(itemID)
+    elseif GetItemCooldown then
+        startTime, duration = GetItemCooldown(itemID)
+    end
+    startTime = startTime or 0
+    duration = duration or 0
+    if startTime > 0 and duration > 1.5 then
+        local rem = (startTime + duration) - GetTime()
+        if rem > 0 then return rem end
+    end
+    return 0
+end
+
+function AM.DB:UpdateExtraCooldowns()
+    local charDB = self:GetCurrentCharacterDB()
+    charDB.extraCooldowns = charDB.extraCooldowns or {}
+    local now = time()
+
+    -- 1. Item-based profession cooldowns (e.g. Salt Shaker)
+    for _, entry in ipairs(self.TRACKED_COOLDOWN_ITEMS) do
+        local hasProf = self:CharacterHasProfession(charDB, entry.requiredProfession, entry.requiredRank)
+        local hasItem = self:CharacterOwnsItem(charDB, entry.itemID, true)
+        if hasProf and hasItem then
+            local rem = self:GetItemCooldownSeconds(entry.itemID)
+            local icon = entry.fallbackIcon
+            if C_Item and C_Item.GetItemInfoInstant then
+                local _, _, _, _, tex = C_Item.GetItemInfoInstant(entry.itemID)
+                if tex then icon = tex end
+            end
+            charDB.extraCooldowns[entry.key] = {
+                key = entry.key,
+                itemID = entry.itemID,
+                name = entry.name,
+                icon = icon,
+                source = entry.source,
+                expiresAt = rem > 0 and (now + math.floor(rem)) or 0,
+            }
+        else
+            charDB.extraCooldowns[entry.key] = nil
+        end
+    end
+
+    -- 2. Legacy Talents & Character Spells (e.g. Dedicated Study)
+    for _, entry in ipairs(self.TRACKED_COOLDOWN_SPELLS) do
+        local spellID, sName, sIcon = self:FindSpellInSpellbook(entry.name)
+        if spellID or sName then
+            local rem = self:GetSpellCooldownSeconds(spellID, sName or entry.name)
+            charDB.extraCooldowns[entry.key] = {
+                key = entry.key,
+                spellID = spellID,
+                name = sName or entry.name,
+                icon = sIcon or entry.fallbackIcon,
+                source = entry.source,
+                expiresAt = rem > 0 and (now + math.floor(rem)) or 0,
+            }
+        else
+            charDB.extraCooldowns[entry.key] = nil
+        end
+    end
+end
+
+function AM.DB:GetCharacterCooldowns(charName)
+    local ruleset = self:GetRuleset()
+    local faction = self:GetFaction()
+    local charData = self.data and self.data[ruleset] and self.data[ruleset][faction] and self.data[ruleset][faction][charName]
+    if not charData then return {} end
+
+    local isCurrentPlayer = (charName == self:GetFullPlayerName() or charName == UnitName("player"))
+    local list = {}
+    local seen = {}
+
+    -- 1. Profession recipe cooldowns
+    if charData.professions then
+        for _, prof in ipairs(charData.professions) do
+            if prof.name and prof.name ~= "" and prof.cooldowns then
+                for recipeID, cd in pairs(prof.cooldowns) do
+                    local key = "recipe_" .. tostring(recipeID)
+                    if not seen[key] then
+                        seen[key] = true
+                        table.insert(list, {
+                            key = key,
+                            recipeID = recipeID,
+                            name = cd.name or ("Recipe #" .. tostring(recipeID)),
+                            icon = cd.icon or prof.texture or "Interface\\Icons\\INV_Misc_QuestionMark",
+                            source = prof.name,
+                            expiresAt = cd.expiresAt or 0,
+                        })
+                    end
+                end
+            end
+        end
+    end
+
+    -- 2. Extra cooldowns (Item-based profession CDs & Legacy Talents)
+    if charData.extraCooldowns then
+        -- Validate item-based entries still meet profession + ownership gates
+        local itemGateMap = {}
+        for _, entry in ipairs(self.TRACKED_COOLDOWN_ITEMS) do
+            itemGateMap[entry.key] = entry
+        end
+
+        for key, cd in pairs(charData.extraCooldowns) do
+            local gate = itemGateMap[key]
+            local allowed = true
+            if gate then
+                allowed = self:CharacterHasProfession(charData, gate.requiredProfession, gate.requiredRank)
+                    and self:CharacterOwnsItem(charData, gate.itemID, isCurrentPlayer)
+            end
+            if allowed and not seen[key] then
+                seen[key] = true
+                table.insert(list, {
+                    key = key,
+                    name = cd.name or key,
+                    icon = cd.icon or "Interface\\Icons\\INV_Misc_QuestionMark",
+                    source = cd.source or "Ability",
+                    expiresAt = cd.expiresAt or 0,
+                })
+            end
+        end
+    end
+
+    table.sort(list, function(a, b)
+        if (a.source or "") ~= (b.source or "") then
+            return (a.source or "") < (b.source or "")
+        end
+        return (a.name or "") < (b.name or "")
+    end)
+
+    return list
+end
+
+AM.Events["BAG_UPDATE_COOLDOWN"] = function(self)
+    AM.DB:UpdateExtraCooldowns()
+    if AM.UI and AM.UI.MainFrame and AM.UI.MainFrame:IsShown() and AM.UI.activeTab == "COOLDOWNS" then
+        AM.UI:RefreshData()
+    end
+end
+
+AM.Events["SPELL_UPDATE_COOLDOWN"] = function(self)
+    AM.DB:UpdateExtraCooldowns()
+    if AM.UI and AM.UI.MainFrame and AM.UI.MainFrame:IsShown() and AM.UI.activeTab == "COOLDOWNS" then
+        AM.UI:RefreshData()
+    end
+end
+
+AM.Events["SPELLS_CHANGED"] = function(self)
+    AM.DB:UpdateExtraCooldowns()
+end
+
+AM.Events["UNIT_SPELLCAST_SUCCEEDED"] = function(self, unit)
+    if unit ~= "player" then return end
+    if C_Timer and C_Timer.After then
+        C_Timer.After(0.25, function()
+            AM.DB:UpdateExtraCooldowns()
+            if AM.UI and AM.UI.MainFrame and AM.UI.MainFrame:IsShown() and AM.UI.activeTab == "COOLDOWNS" then
+                AM.UI:RefreshData()
+            end
+        end)
+    end
 end
 
 local function GetAuctionScanTooltip()
@@ -2076,6 +2374,10 @@ AM.Core:RegisterEventSafe("UPDATE_PENDING_MAIL")
 AM.Core:RegisterEventSafe("SKILL_LINES_CHANGED")
 AM.Core:RegisterEventSafe("TRADE_SKILL_SHOW")
 AM.Core:RegisterEventSafe("TRADE_SKILL_LIST_UPDATE")
+AM.Core:RegisterEventSafe("BAG_UPDATE_COOLDOWN")
+AM.Core:RegisterEventSafe("SPELL_UPDATE_COOLDOWN")
+AM.Core:RegisterEventSafe("SPELLS_CHANGED")
+AM.Core:RegisterEventSafe("UNIT_SPELLCAST_SUCCEEDED")
 AM.Core:RegisterEventSafe("AUCTION_HOUSE_SHOW")
 AM.Core:RegisterEventSafe("AUCTION_HOUSE_CLOSED")
 AM.Core:RegisterEventSafe("OWNED_AUCTIONS_UPDATED")
