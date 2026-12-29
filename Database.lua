@@ -1339,6 +1339,11 @@ function AM.DB:UpdateRecipes()
                 local cooldown, isDayCooldown, charges, maxCharges = nil, nil, nil, nil
                 if C_TradeSkillUI.GetRecipeCooldown then
                     cooldown, isDayCooldown, charges, maxCharges = C_TradeSkillUI.GetRecipeCooldown(recipeID)
+                    if AM and AM.IsSecret then
+                        if AM:IsSecret(cooldown) then cooldown = nil end
+                        if AM:IsSecret(isDayCooldown) then isDayCooldown = nil end
+                        if AM:IsSecret(maxCharges) then maxCharges = nil end
+                    end
                 end
                 local lowerRecipeName = finalName and finalName:lower() or ""
                 local isKnownCooldownCraft = isDayCooldown
@@ -1482,6 +1487,19 @@ function AM.DB:FindSpellInSpellbook(targetName)
     return nil
 end
 
+local function ComputeCooldownRemaining(startTime, duration)
+    startTime = startTime or 0
+    duration = duration or 0
+    if AM and AM.IsSecret and (AM:IsSecret(startTime) or AM:IsSecret(duration)) then
+        return nil
+    end
+    if startTime > 0 and duration > 1.5 then
+        local rem = (startTime + duration) - GetTime()
+        if rem > 0 then return rem end
+    end
+    return 0
+end
+
 function AM.DB:GetSpellCooldownSeconds(spellID, spellName)
     local startTime, duration = 0, 0
     local query = spellID or spellName
@@ -1490,20 +1508,17 @@ function AM.DB:GetSpellCooldownSeconds(spellID, spellName)
     if C_Spell and C_Spell.GetSpellCooldown then
         local cdInfo = C_Spell.GetSpellCooldown(query)
         if cdInfo then
-            startTime = cdInfo.startTime or 0
-            duration = cdInfo.duration or 0
+            if AM and AM.IsSecret and AM:IsSecret(cdInfo) then
+                return nil
+            end
+            startTime = cdInfo.startTime
+            duration = cdInfo.duration
         end
     elseif GetSpellCooldown then
         startTime, duration = GetSpellCooldown(query)
-        startTime = startTime or 0
-        duration = duration or 0
     end
 
-    if startTime > 0 and duration > 1.5 then
-        local rem = (startTime + duration) - GetTime()
-        if rem > 0 then return rem end
-    end
-    return 0
+    return ComputeCooldownRemaining(startTime, duration)
 end
 
 function AM.DB:GetItemCooldownSeconds(itemID)
@@ -1514,13 +1529,7 @@ function AM.DB:GetItemCooldownSeconds(itemID)
     elseif GetItemCooldown then
         startTime, duration = GetItemCooldown(itemID)
     end
-    startTime = startTime or 0
-    duration = duration or 0
-    if startTime > 0 and duration > 1.5 then
-        local rem = (startTime + duration) - GetTime()
-        if rem > 0 then return rem end
-    end
-    return 0
+    return ComputeCooldownRemaining(startTime, duration)
 end
 
 function AM.DB:UpdateExtraCooldowns()
@@ -1533,7 +1542,14 @@ function AM.DB:UpdateExtraCooldowns()
         local hasProf = self:CharacterHasProfession(charDB, entry.requiredProfession, entry.requiredRank)
         local hasItem = self:CharacterOwnsItem(charDB, entry.itemID, true)
         if hasProf and hasItem then
+            local prev = charDB.extraCooldowns[entry.key]
             local rem = self:GetItemCooldownSeconds(entry.itemID)
+            local expiresAt
+            if rem == nil then
+                expiresAt = prev and prev.expiresAt or 0
+            else
+                expiresAt = rem > 0 and (now + math.floor(rem)) or 0
+            end
             local icon = entry.fallbackIcon
             if C_Item and C_Item.GetItemInfoInstant then
                 local _, _, _, _, tex = C_Item.GetItemInfoInstant(entry.itemID)
@@ -1545,7 +1561,7 @@ function AM.DB:UpdateExtraCooldowns()
                 name = entry.name,
                 icon = icon,
                 source = entry.source,
-                expiresAt = rem > 0 and (now + math.floor(rem)) or 0,
+                expiresAt = expiresAt,
             }
         else
             charDB.extraCooldowns[entry.key] = nil
@@ -1556,14 +1572,21 @@ function AM.DB:UpdateExtraCooldowns()
     for _, entry in ipairs(self.TRACKED_COOLDOWN_SPELLS) do
         local spellID, sName, sIcon = self:FindSpellInSpellbook(entry.name)
         if spellID or sName then
+            local prev = charDB.extraCooldowns[entry.key]
             local rem = self:GetSpellCooldownSeconds(spellID, sName or entry.name)
+            local expiresAt
+            if rem == nil then
+                expiresAt = prev and prev.expiresAt or 0
+            else
+                expiresAt = rem > 0 and (now + math.floor(rem)) or 0
+            end
             charDB.extraCooldowns[entry.key] = {
                 key = entry.key,
                 spellID = spellID,
                 name = sName or entry.name,
                 icon = sIcon or entry.fallbackIcon,
                 source = entry.source,
-                expiresAt = rem > 0 and (now + math.floor(rem)) or 0,
+                expiresAt = expiresAt,
             }
         else
             charDB.extraCooldowns[entry.key] = nil
@@ -1660,7 +1683,7 @@ AM.Events["SPELLS_CHANGED"] = function(self)
 end
 
 AM.Events["UNIT_SPELLCAST_SUCCEEDED"] = function(self, unit)
-    if unit ~= "player" then return end
+    if (AM and AM.IsSecret and AM:IsSecret(unit)) or unit ~= "player" then return end
     if C_Timer and C_Timer.After then
         C_Timer.After(0.25, function()
             AM.DB:UpdateExtraCooldowns()

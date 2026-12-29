@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.9] - 2026-12-29
+
+### Fixed
+- **PvP / Secret-Value Cooldown Errors**:
+  - Guarded `GetSpellCooldownSeconds`, `GetItemCooldownSeconds`, `C_TradeSkillUI.GetRecipeCooldown`, and `UNIT_SPELLCAST_SUCCEEDED` against WoW secret values (`AM:IsSecret`) so PvP/combat cooldown updates no longer throw `attempt to compare local 'startTime' (a secret number value)`.
+  - Preserved existing `extraCooldowns` `expiresAt` timestamps when cooldown APIs return secret values instead of overwriting them with `0`.
+
 ## [1.0.8] - 2026-12-28
 
 ### Added
