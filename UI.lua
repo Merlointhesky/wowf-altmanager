@@ -1759,8 +1759,8 @@ function AM.UI:RefreshData()
                 if restXP > 0 then
                     local maxXP = charData.maxXP or 1
                     if maxXP < 1 then maxXP = 1 end
-                    local pct = math.min(1, restXP / maxXP)
-                    local bars = pct * 20
+                    local bars = math.min(30, (restXP / maxXP) * 20)
+                    local pct = math.min(1, restXP / (maxXP * 1.5))
                     row.restBarBg:Show()
                     row.restBarFill:SetWidth(math.max(2, math.floor(76 * pct)))
                     row.restBarFill:Show()
